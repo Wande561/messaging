@@ -5,10 +5,10 @@ import { AddUserPage } from "./AddUser";
 import Wallet from "./Wallet";
 import { useAuth } from "../context/AppContext";
 import { Button } from "../components/ui/button";
-import { MessageSquare } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Principal } from "@dfinity/principal";
 import { useIsMobile } from "../hooks/use-mobile";
+import { EngageMark } from "../components/EngageMark";
 
 const Index = () => {
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
@@ -174,7 +174,7 @@ const Index = () => {
     return (
       <div className="min-h-screen bg-gradient-to-br from-blue-50 to-white">
         <header className="container mx-auto flex items-center justify-between px-4 py-8">
-          <div className="flex items-center gap-3"><MessageSquare className="h-8 w-8 text-blue-500" /><h1 className="text-3xl font-bold text-blue-900">Engage</h1></div>
+          <div className="flex items-center gap-3"><EngageMark className="h-8 w-8 rounded-lg" /><h1 className="text-3xl font-bold text-blue-900">Engage</h1></div>
           <Button variant="outline" onClick={() => navigate("/settings")}>Account settings</Button>
         </header>
         <main className="mx-auto mt-12 max-w-xl rounded-xl bg-white p-8 text-center shadow-lg">

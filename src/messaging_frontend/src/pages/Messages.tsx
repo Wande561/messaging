@@ -33,6 +33,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { MessageItem } from "@/components/chat/MessageItem";
+import { EngageMark } from "@/components/EngageMark";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { ConversationMenu } from "@/components/chat/ConversationMenu";
 import { GroupDialog } from "@/components/chat/GroupDialog";
@@ -105,11 +106,6 @@ function PersonAvatar({
         <AvatarImage src={mediaUrl(person?.avatar_url)} alt={name} />
         <AvatarFallback className="bg-blue-200 text-blue-900">{initials(name)}</AvatarFallback>
       </Avatar>
-      {person?.is_online ? (
-        <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white bg-green-500" />
-      ) : person?.last_seen_at ? (
-        <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white bg-gray-300" />
-      ) : null}
     </div>
   );
 }
@@ -955,8 +951,8 @@ function Messages() {
     <aside className="chat-sidebar flex h-full w-full flex-col border-r border-blue-200 bg-white md:w-[360px] xl:w-[392px] 2xl:w-[416px]">
       <div className="border-b border-blue-100 p-4">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <MessageSquare className="h-6 w-6 text-blue-500" />
+          <div className="flex items-center gap-2.5">
+            <span className="chat-brand-mark"><EngageMark /></span>
             <h1 className="text-xl font-bold text-blue-900">Engage</h1>
             {unreadTotal > 0 && (
               <span className="rounded-full bg-blue-500 px-2 py-0.5 text-xs font-semibold text-white">
@@ -965,10 +961,6 @@ function Messages() {
             )}
           </div>
           <div className="flex items-center gap-2">
-            <span
-              className={`h-2.5 w-2.5 rounded-full ${connected ? "bg-green-500" : connecting ? "bg-amber-400" : "bg-gray-300"}`}
-              title={connected ? "Realtime connected" : connecting ? "Connecting" : "Reconnecting"}
-            />
             <ThemeToggle />
           </div>
         </div>

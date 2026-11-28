@@ -244,16 +244,9 @@ function PublicProfile() {
                       <AvatarImage src={mediaUrl(profile.avatar_url)} alt={profile.display_name} />
                       <AvatarFallback>{initials(profile.display_name)}</AvatarFallback>
                     </Avatar>
-                    {!isSelf && (
-                      <span
-                        className={`pp-presence-dot ${profile.is_online ? "is-online" : ""}`}
-                        aria-label={presenceLabel(profile.is_online, profile.last_seen_at)}
-                      />
-                    )}
                   </div>
                   <div className="pp-nameline">
                     <span className="pp-presence">
-                      <span className={`pp-presence-dot ${profile.is_online ? "is-online" : ""}`} />
                       {isSelf ? "This is your profile" : presenceLabel(profile.is_online, profile.last_seen_at)}
                     </span>
                     <h2 className="pp-name">{profile.display_name}</h2>
@@ -270,7 +263,7 @@ function PublicProfile() {
 
                 <div className="pp-facts">
                   <div className="pp-fact">
-                    <span className="pp-fact-label"><span className="pp-fact-dot" /> Status</span>
+                    <span className="pp-fact-label">Status</span>
                     <span className="pp-fact-value">{profile.status || "Available"}</span>
                   </div>
                   <div className="pp-fact">
