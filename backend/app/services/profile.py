@@ -25,6 +25,7 @@ from app.schemas.profile import (
     UserSuggestionResponse,
 )
 from app.services.images import ImageValidationError, process_avatar
+from app.services.storage import get_avatar_storage
 
 SUSPENDED_DETAIL = "Profile not found"
 
@@ -252,15 +253,11 @@ def save_avatar(db: Session, user: User, upload: UploadFile, settings: Settings)
     # Never derive the stored name from user input.
     stored_name = f"{uuid.uuid4().hex}.webp"
     relative_key = f"avatars/{stored_name}"
-    root = avatars_root(settings)
-    root.mkdir(parents=True, exist_ok=True)
-    target = root / stored_name
-    temporary = root / f".{stored_name}.tmp"
+    storage = get_avatar_storage(settings)
     previous = user.profile_image.storage_key if user.profile_image is not None else None
 
     try:
-        temporary.write_bytes(processed.data)
-        os.replace(temporary, target)
+        storage.put(relative_key, processed.data, processed.content_type)
 
         image = user.profile_image
         if image is None:
@@ -278,12 +275,11 @@ def save_avatar(db: Session, user: User, upload: UploadFile, settings: Settings)
         db.refresh(user)
     except Exception:
         db.rollback()
-        temporary.unlink(missing_ok=True)
-        target.unlink(missing_ok=True)
+        storage.delete(relative_key)
         raise
 
     if previous and previous != relative_key:
-        (avatars_root(settings) / Path(previous).name).unlink(missing_ok=True)
+        storage.delete(previous)
     return user
 
 
@@ -295,7 +291,7 @@ def remove_avatar(db: Session, user: User, settings: Settings) -> User:
     user.profile_picture = None
     db.commit()
     if stored_key:
-        (avatars_root(settings) / Path(stored_key).name).unlink(missing_ok=True)
+        get_avatar_storage(settings).delete(stored_key)
     db.refresh(user)
     return user
 

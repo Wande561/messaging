@@ -1,46 +1,72 @@
-# Vercel deployment
+# Deploying Engage
 
-Engage follows the ServiceConnect deployment layout: create two Vercel projects from this repository, one for the frontend and one for the API. The frontend serves the React single page app and proxies `/api/*` to the API project. A separate Neon database named `engage-db` is already provisioned for Engage on the Free plan in London (`lhr1`). The ServiceConnect database is unrelated and remains untouched.
+Engage is deployed as **one container on one origin**: the FastAPI app serves the built React SPA, the REST API and the WebSocket endpoint. One origin keeps session cookies, CORS and realtime WebSockets simple and reliable.
 
-## Frontend project
+The repository includes:
 
-Create a Vercel project named `engage-web` from this repository and set its Root Directory to `src/messaging_frontend`. Select Vite. The project-level `vercel.json` runs `vite build` (avoiding the local-only DFX `prebuild` script), publishes `dist`, forwards `/api/*` to `https://engage-api.vercel.app/api/*`, and sends all other routes to the SPA.
+- `Dockerfile` — multi-stage build of the frontend and backend.
+- `render.yaml` — a Render Blueprint for the single service.
+- `backend/Dockerfile` — API-only container if you prefer a split deployment.
+- `backend/alembic/` — database migrations, including migration `0010`.
 
-Set this build-time environment variable for Preview and Production:
+A separate Neon database named `engage-db` is provisioned for Engage on the Free plan in London (`lhr1`). Do not reuse the ServiceConnect database. The local `backend/.env` points at localhost and must not be used for a production migration.
 
-- `VITE_GOOGLE_CLIENT_ID`: the public Google OAuth client ID. It must match the backend value.
+## Recommended: Render single service
 
-No `VITE_API_BASE_URL` is needed when the API is available at `https://engage-api.vercel.app`. If Vercel assigns a different API domain, update the frontend rewrite destination in `src/messaging_frontend/vercel.json` to that exact domain and redeploy.
+1. In Render, create a **Blueprint** from this repository. It reads `render.yaml` and builds the root `Dockerfile`.
+2. Set the secret environment variables that `render.yaml` marks as `sync: false`:
 
-## API project
+   - `DATABASE_URL` — Engage's Neon pooled string, converted to `postgresql+psycopg://…`.
+   - `FRONTEND_ORIGINS` — JSON array with the exact public origin, for example `["https://engage.onrender.com"]`.
+   - `FRONTEND_BASE_URL` — the same origin, without a trailing slash. Used in verification and password-reset links.
+   - `GOOGLE_CLIENT_ID` — the public OAuth client ID. It must match the value embedded in the frontend build (`.env.local`).
+   - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_USE_TLS`, `SMTP_USE_SSL`.
+   - `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`.
+   - `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` if browser push is enabled.
 
-Create a second Vercel project named `engage-api` from the same repository and set its Root Directory to `backend`. Vercel's FastAPI support detects `app/main.py` and installs dependencies from `pyproject.toml`.
+3. The container runs `alembic upgrade head` automatically before starting Uvicorn (`RUN_MIGRATIONS=true` by default). You can also run migrations manually from the Render shell:
 
-Set backend variables for Preview and Production:
+   ```bash
+   alembic upgrade head
+   ```
 
-- `DATABASE_URL`: the connection string for Engage's new Neon database, in SQLAlchemy `postgresql+psycopg://` format.
+4. Add the deployed origin to the Google OAuth client's **Authorized JavaScript origins**.
+5. Open `/health` and confirm `{"status":"ok","database":"ok"}`.
+6. Smoke-test registration, emailed verification, login, direct/group chat, attachment upload/download, avatar upload, and live message delivery.
+
+`render.yaml` sets:
+
 - `ENVIRONMENT=production`
-- `FRONTEND_ORIGINS`: JSON array with the exact deployed frontend origin, such as `["https://engage-web.vercel.app"]`.
-- `FRONTEND_BASE_URL`: that same frontend origin, used to build email links.
-- `GOOGLE_CLIENT_ID`: same value as `VITE_GOOGLE_CLIENT_ID`.
-- SMTP variables from `backend/.env.example` for verification and password reset email.
-- `SESSION_COOKIE_SAMESITE=lax` for the Vercel frontend/API domains under `vercel.app`; production cookies are Secure and HttpOnly.
-- R2 variables from `backend/.env.example` if uploaded files need persistent storage. Serverless local filesystem uploads are ephemeral.
-- VAPID variables from `backend/.env.example` if browser push notifications are enabled.
+- `SESSION_COOKIE_SAMESITE=lax` (safe because the app is same-origin)
+- `ATTACHMENT_STORAGE=r2` (required for persistent attachments **and** avatars)
+- `FRONTEND_DIST=/app/static`
+- `FRONTEND_ORIGINS` and `FRONTEND_BASE_URL` supplied by you.
 
-Keep database, SMTP, R2, and VAPID secrets only in the API project's environment variables. Never add them to frontend variables or commit them to the repository.
+## Docker on another host
 
-## Database migration
+The root image works on any platform that supports long-lived HTTP and WebSocket connections:
 
-Use the provisioned `engage-db` for Engage. Never reuse the ServiceConnect Neon database or point Alembic at a developer's local database. Review the migrations and verify the target database before running `alembic upgrade head`; deployment does not run migrations automatically.
+```bash
+docker build -t engage .
+docker run --env-file production.env -p 10000:10000 engage
+```
 
-## OAuth and release order
+The container reads `PORT` (default `10000`), connects to `DATABASE_URL`, serves the SPA from `/app/static`, and exposes `/health`.
 
-1. Connect `engage-db` to the API Vercel project so Vercel injects its connection settings; use the pooled Postgres URL and convert its scheme to `postgresql+psycopg://` if needed.
-2. Create the API Vercel project, configure its environment, then deploy it.
-3. Create the frontend Vercel project, set its environment, verify the API rewrite domain, then deploy it.
-4. Add the deployed frontend origin to the Google OAuth client's authorized JavaScript origins; keep backend CORS restricted to that exact origin.
-5. Configure SMTP before expecting registration verification or password reset emails to deliver.
-6. Verify login, email links, cookies, uploads, and WebSocket reconnect behavior on the deployed domains.
+Deploy one replica while realtime state is in memory. Horizontal scaling requires a shared presence/delivery layer first.
 
-Vercel serves FastAPI and WebSocket routes, but each connection is tied to a function instance and has duration limits. The current realtime manager is in-memory; multi-instance production presence and event delivery need shared coordination. The repository also has local uncommitted UI changes: a Git-connected deployment includes only pushed commits, while CLI deployment would upload the working tree.
+## Google sign-in
+
+The frontend embeds the public client ID from `src/messaging_frontend/.env.local` at build time. The backend reads `GOOGLE_CLIENT_ID` at runtime. Keep both values identical, and add the deployed origin to the OAuth client.
+
+If you change the client ID, update `.env.local`, rebuild/redeploy the container, and update the backend environment variable.
+
+## Persistence
+
+- Database: Neon Postgres.
+- Attachments and avatars: Cloudflare R2. Local disk is used only for development and is ephemeral on hosted platforms.
+- Sessions: secure HttpOnly cookie, stored in Postgres.
+
+## Optional split deployment
+
+A Vercel frontend plus a separate API is possible, but it requires custom domains on the same registrable site or `SESSION_COOKIE_SAMESITE=none` and careful third-party-cookie handling, plus a backend that supports WebSockets. The single-origin container is the recommended and tested path.

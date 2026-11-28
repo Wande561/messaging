@@ -1,7 +1,7 @@
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, Response, UploadFile, status
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import (
@@ -20,6 +20,7 @@ from app.realtime import (
 )
 from app.schemas.account import DeleteAccountRequest, SecurityInfoResponse
 from app.schemas.auth import MessageResponse
+from app.services.storage import get_avatar_storage
 from app.schemas.profile import (
     BlockUserRequest,
     BlockedUserResponse,
@@ -222,18 +223,34 @@ def get_avatar(
     db: Session = Depends(get_db),
     viewer: User | None = Depends(get_optional_user),
     settings: Settings = Depends(get_settings),
-) -> FileResponse | RedirectResponse:
+) -> Response | RedirectResponse:
     user = get_active_user_by_username(db, username)
     if user is None or not can_view_profile(user, viewer):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=SUSPENDED_DETAIL)
 
+    image = user.profile_image
+    if image is not None:
+        try:
+            data = get_avatar_storage(settings).get(image.storage_key)
+        except HTTPException as exc:
+            if exc.status_code != status.HTTP_404_NOT_FOUND:
+                raise
+        else:
+            return Response(
+                content=data,
+                media_type=image.content_type or "image/webp",
+                headers={"Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff"},
+            )
+
+    # Older local installs may still have avatars on disk after R2 was enabled.
     stored = avatar_file(user, settings)
     if stored is not None:
-        return FileResponse(
-            stored,
+        return Response(
+            content=stored.read_bytes(),
             media_type=user.profile_image.content_type if user.profile_image else "image/webp",
             headers={"Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff"},
         )
+
     if user.profile_picture and user.profile_picture.startswith(("https://", "http://")):
         return RedirectResponse(user.profile_picture, status_code=status.HTTP_307_TEMPORARY_REDIRECT)
     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Avatar not found")

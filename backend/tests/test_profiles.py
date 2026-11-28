@@ -41,7 +41,7 @@ def png_bytes(size=(64, 64), color=(30, 120, 200)):
 
 @pytest.fixture
 def upload_settings(tmp_path):
-    settings = get_settings().model_copy(update={"upload_dir": str(tmp_path)})
+    settings = get_settings().model_copy(update={"upload_dir": str(tmp_path), "attachment_storage": "local", "r2_account_id": None, "r2_access_key_id": None, "r2_secret_access_key": None, "r2_bucket": None})
     app.dependency_overrides[get_settings] = lambda: settings
     yield settings
     app.dependency_overrides.pop(get_settings, None)

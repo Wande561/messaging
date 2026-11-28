@@ -115,7 +115,7 @@ def upload_settings(tmp_path):
     from app.core.config import get_settings
     from app.main import app
 
-    settings = get_settings().model_copy(update={"upload_dir": str(tmp_path)})
+    settings = get_settings().model_copy(update={"upload_dir": str(tmp_path), "attachment_storage": "local", "r2_account_id": None, "r2_access_key_id": None, "r2_secret_access_key": None, "r2_bucket": None})
     app.dependency_overrides[get_settings] = lambda: settings
     yield settings
     app.dependency_overrides.pop(get_settings, None)

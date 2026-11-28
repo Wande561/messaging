@@ -36,8 +36,8 @@ class R2Storage:
 
 
 class LocalStorage:
-    def __init__(self, settings: Settings) -> None:
-        self.root = (Path(settings.upload_dir).resolve() / "attachments")
+    def __init__(self, settings: Settings, subdir: str = "attachments") -> None:
+        self.root = (Path(settings.upload_dir).resolve() / subdir)
 
     def _path(self, key: str) -> Path:
         candidate = (self.root / Path(key).name).resolve()
@@ -58,6 +58,27 @@ class LocalStorage:
 
     def delete(self, key: str) -> None:
         self._path(key).unlink(missing_ok=True)
+
+
+def get_avatar_storage(settings) -> R2Storage | LocalStorage:
+    """Use R2 for avatars in production, local disk for development."""
+    mode = settings.attachment_storage.lower()
+    r2_configured = all(
+        [settings.r2_account_id, settings.r2_access_key_id, settings.r2_secret_access_key, settings.r2_bucket]
+    )
+    if mode == "r2" or (mode == "auto" and r2_configured):
+        if not r2_configured:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Cloudflare R2 storage is not configured",
+            )
+        return R2Storage(settings)
+    if mode not in {"auto", "local"}:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Unknown attachment storage mode",
+        )
+    return LocalStorage(settings, subdir="avatars")
 
 
 def get_storage(settings) -> R2Storage | LocalStorage:

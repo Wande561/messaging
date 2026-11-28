@@ -166,3 +166,9 @@ pytest
 
 Tests use an isolated in-memory SQLite database and fake email/Google providers; they do not require SMTP, Google credentials, or a running PostgreSQL service.
 
+
+## Production deployment
+
+The recommended production setup is the single-origin container at the repository root. It builds the Vite frontend, serves it from FastAPI, and keeps the REST API and WebSockets on the same origin. See [`DEPLOYMENT.md`](../DEPLOYMENT.md) and [`render.yaml`](../render.yaml).
+
+Production uploads use Cloudflare R2 for both attachments and profile avatars. The local `uploads/` directory is only for development.

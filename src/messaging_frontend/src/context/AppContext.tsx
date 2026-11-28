@@ -1,6 +1,4 @@
 import React, { createContext, useContext, useEffect, useState, FC } from "react";
-import type { Identity, ActorSubclass } from "@dfinity/agent";
-import type { _SERVICE } from "../../../declarations/messaging_backend/messaging_backend.did";
 import { disablePushNotifications } from "../lib/push";
 import {
   apiRequest,
@@ -24,8 +22,6 @@ export type { AuthUser, ProfileUpdateInput, PublicProfile, UserSearchPage, UserS
 
 interface ContextType {
   isAuthenticated: boolean | null;
-  backendActor: ActorSubclass<_SERVICE> | null;
-  identity: Identity | null;
   currentUser: AuthUser | null;
   authError: string | null;
   login: () => void;
@@ -44,17 +40,10 @@ interface ContextType {
   searchUsers: (query: string, page?: number, pageSize?: number) => Promise<UserSearchPage>;
   searchSuggestions: (query: string) => Promise<UserSuggestion[]>;
   logout: () => Promise<void>;
-  registerUser: (username: string) => Promise<any>;
-  sendMessage: (receiver: any, text: string) => Promise<boolean>;
-  getMessages: (other: any) => Promise<any[]>;
-  getUser: (principal: any) => Promise<any>;
-  getUserConversations: () => Promise<any[]>;
 }
 
 const AuthContext = createContext<ContextType>({
   isAuthenticated: null,
-  backendActor: null,
-  identity: null,
   currentUser: null,
   authError: null,
   login: () => {},
@@ -73,11 +62,6 @@ const AuthContext = createContext<ContextType>({
   searchUsers: async () => { throw new Error("Authentication is loading"); },
   searchSuggestions: async () => { throw new Error("Authentication is loading"); },
   logout: async () => {},
-  registerUser: async () => ({ err: "Messaging is not migrated yet" }),
-  sendMessage: async () => false,
-  getMessages: async () => [],
-  getUser: async () => null,
-  getUserConversations: async () => [],
 });
 
 export const AuthProvider: FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -222,8 +206,6 @@ export const AuthProvider: FC<{ children: React.ReactNode }> = ({ children }) =>
 
   const value: ContextType = {
     isAuthenticated,
-    backendActor: null,
-    identity: null,
     currentUser,
     authError,
     login: () => {},
@@ -242,12 +224,6 @@ export const AuthProvider: FC<{ children: React.ReactNode }> = ({ children }) =>
     searchUsers,
     searchSuggestions,
     logout,
-    // Messaging stays on the legacy boundary until its separate migration phase.
-    registerUser: async () => ({ err: "Messaging is not migrated yet" }),
-    sendMessage: async () => false,
-    getMessages: async () => [],
-    getUser: async () => null,
-    getUserConversations: async () => [],
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     auth_rate_limit_requests: int = Field(default=10, gt=0)
     auth_rate_limit_window_seconds: int = Field(default=900, gt=0)
     upload_dir: str = "uploads"
+    frontend_dist: str | None = None
     max_avatar_bytes: int = Field(default=5 * 1024 * 1024, gt=0)
     avatar_max_dimension: int = Field(default=1024, ge=64, le=4096)
     attachment_storage: str = "auto"
