@@ -1,72 +1,68 @@
 # Deploying Engage
 
-Engage is deployed as **one container on one origin**: the FastAPI app serves the built React SPA, the REST API and the WebSocket endpoint. One origin keeps session cookies, CORS and realtime WebSockets simple and reliable.
+Engage is live on Vercel as a **single project**:
 
-The repository includes:
+- **Production:** https://engage-lac-one.vercel.app
+- **Project:** `engage` under `wande561s-projects`
+- **Database:** `engage-db` (Neon, London) connected through Vercel Storage
+- **Migrations:** `0010_engage_hub` applied to production
 
-- `Dockerfile` — multi-stage build of the frontend and backend.
-- `render.yaml` — a Render Blueprint for the single service.
-- `backend/Dockerfile` — API-only container if you prefer a split deployment.
-- `backend/alembic/` — database migrations, including migration `0010`.
+The project serves the Vite SPA from Vercel’s static build and runs the FastAPI app as a single Vercel Function through `api/index.py`. The browser uses the same origin for `/` and `/api`, so session cookies, CORS and WebSockets stay simple.
 
-A separate Neon database named `engage-db` is provisioned for Engage on the Free plan in London (`lhr1`). Do not reuse the ServiceConnect database. The local `backend/.env` points at localhost and must not be used for a production migration.
+## Configuration in the repository
 
-## Recommended: Render single service
+- `vercel.json` — builds `src/messaging_frontend`, publishes `src/messaging_frontend/dist`, routes `/api/*` and `/health` to `api/index.py`, and falls back to the SPA.
+- `api/index.py` — Vercel entrypoint that exports the existing FastAPI `app`.
+- `requirements.txt` — backend dependencies for the function.
+- The `engage-db` Neon resource is connected and injects `DATABASE_URL` and related Postgres variables.
+- `backend/app/core/config.py` normalises Neon/Vercel `postgres://` and `postgresql://` URLs to `postgresql+psycopg://`.
 
-1. In Render, create a **Blueprint** from this repository. It reads `render.yaml` and builds the root `Dockerfile`.
-2. Set the secret environment variables that `render.yaml` marks as `sync: false`:
-
-   - `DATABASE_URL` — Engage's Neon pooled string, converted to `postgresql+psycopg://…`.
-   - `FRONTEND_ORIGINS` — JSON array with the exact public origin, for example `["https://engage.onrender.com"]`.
-   - `FRONTEND_BASE_URL` — the same origin, without a trailing slash. Used in verification and password-reset links.
-   - `GOOGLE_CLIENT_ID` — the public OAuth client ID. It must match the value embedded in the frontend build (`.env.local`).
-   - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_USE_TLS`, `SMTP_USE_SSL`.
-   - `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`.
-   - `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` if browser push is enabled.
-
-3. The container runs `alembic upgrade head` automatically before starting Uvicorn (`RUN_MIGRATIONS=true` by default). You can also run migrations manually from the Render shell:
-
-   ```bash
-   alembic upgrade head
-   ```
-
-4. Add the deployed origin to the Google OAuth client's **Authorized JavaScript origins**.
-5. Open `/health` and confirm `{"status":"ok","database":"ok"}`.
-6. Smoke-test registration, emailed verification, login, direct/group chat, attachment upload/download, avatar upload, and live message delivery.
-
-`render.yaml` sets:
+Current production environment variables include:
 
 - `ENVIRONMENT=production`
-- `SESSION_COOKIE_SAMESITE=lax` (safe because the app is same-origin)
-- `ATTACHMENT_STORAGE=r2` (required for persistent attachments **and** avatars)
-- `FRONTEND_DIST=/app/static`
-- `FRONTEND_ORIGINS` and `FRONTEND_BASE_URL` supplied by you.
+- `SESSION_COOKIE_SAMESITE=lax`
+- `ATTACHMENT_STORAGE=r2`
+- `FRONTEND_ORIGINS=["https://engage-lac-one.vercel.app"]`
+- `FRONTEND_BASE_URL=https://engage-lac-one.vercel.app`
+- `GOOGLE_CLIENT_ID` and `VITE_GOOGLE_CLIENT_ID`
+- R2 credentials
+- VAPID credentials
 
-## Docker on another host
+`VITE_GOOGLE_CLIENT_ID` must be present at build time. It is set in Vercel; `.env.local` is not uploaded to Vercel.
 
-The root image works on any platform that supports long-lived HTTP and WebSocket connections:
+## First use
+
+The production database was freshly migrated and is empty. Create the first account with Google after adding the production origin, or with email after SMTP is configured.
+
+## Remaining account-level setup
+
+1. **SMTP is not configured in production.** Email/password registration creates the account, but verification and password-reset emails cannot be delivered until `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_USE_TLS` and `SMTP_USE_SSL` are set in Vercel. Existing Google sign-in is unaffected.
+2. **Add the production origin to Google OAuth.** In the Google Cloud console, add `https://engage-lac-one.vercel.app` to the OAuth client’s authorised JavaScript origins. The Google button is visible, but Google will reject sign-in from an unregistered origin.
+
+Once SMTP is configured, redeploy so the function picks up the variables:
 
 ```bash
-docker build -t engage .
-docker run --env-file production.env -p 10000:10000 engage
+npx vercel deploy --prod
 ```
 
-The container reads `PORT` (default `10000`), connects to `DATABASE_URL`, serves the SPA from `/app/static`, and exposes `/health`.
+## Redeploying
 
-Deploy one replica while realtime state is in memory. Horizontal scaling requires a shared presence/delivery layer first.
+The local directory is linked to the Vercel project (`.vercel`, ignored by Git):
 
-## Google sign-in
+```bash
+npx vercel deploy --prod
+```
 
-The frontend embeds the public client ID from `src/messaging_frontend/.env.local` at build time. The backend reads `GOOGLE_CLIENT_ID` at runtime. Keep both values identical, and add the deployed origin to the OAuth client.
+To deploy automatically on Git pushes, connect the GitHub repository:
 
-If you change the client ID, update `.env.local`, rebuild/redeploy the container, and update the backend environment variable.
+```bash
+npx vercel git connect
+```
 
-## Persistence
+## Realtime
 
-- Database: Neon Postgres.
-- Attachments and avatars: Cloudflare R2. Local disk is used only for development and is ephemeral on hosted platforms.
-- Sessions: secure HttpOnly cookie, stored in Postgres.
+Vercel supports the FastAPI WebSocket endpoint with function duration limits; the client reconnects automatically. The current realtime manager is in memory, so presence/typing state across multiple function instances is best-effort. For strict multi-instance presence, move the realtime manager to a shared service. Message sending also falls back to the REST endpoint.
 
-## Optional split deployment
+## Optional container deployment
 
-A Vercel frontend plus a separate API is possible, but it requires custom domains on the same registrable site or `SESSION_COOKIE_SAMESITE=none` and careful third-party-cookie handling, plus a backend that supports WebSockets. The single-origin container is the recommended and tested path.
+The root `Dockerfile`, `backend/Dockerfile` and `render.yaml` remain available for a single-origin persistent container on Render or another Docker host. The Vercel project is the active deployment.

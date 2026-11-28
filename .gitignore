@@ -26,3 +26,5 @@ dist/
 
 # Python packaging artifacts
 *.egg-info/
+.vercel
+.env*

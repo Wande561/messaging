@@ -1,0 +1,16 @@
+.git
+.vercel
+.dfx
+.env
+/.env.local
+backend/.env
+backend/.venv
+backend/uploads
+backend/engage_api.egg-info
+**/__pycache__
+**/*.pyc
+**/node_modules
+src/messaging_frontend/node_modules
+src/messaging_frontend/dist
+src/declarations
+**/.DS_Store
