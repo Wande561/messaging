@@ -14,9 +14,9 @@ import { mediaUrl } from "@/lib/api";
 
 const NAV_ITEMS = [
   { to: "/dashboard", label: "Home", icon: LayoutDashboard },
+  { to: "/chat", label: "Messages", icon: MessageCircle },
   { to: "/discover", label: "Discover", icon: Compass },
   { to: "/wallet", label: "Wallet", icon: WalletCards },
-  { to: "/chat", label: "Messages", icon: MessageCircle },
 ];
 
 function initials(name: string) {

@@ -4,11 +4,13 @@ import {
   AlertTriangle,
   ArrowLeft,
   Ban,
+  Bell,
   Camera,
   Eye,
   Lock,
   Mail,
   Shield,
+  Settings2,
   Trash2,
   Upload,
   User,
@@ -384,9 +386,9 @@ function Settings() {
       : undefined;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-white">
-      <div className="container mx-auto max-w-4xl px-4 py-8">
-        <div className="mb-8 flex items-center gap-4">
+    <div className="settings-page min-h-screen bg-gradient-to-br from-blue-50 to-white">
+      <div className="settings-workspace mx-auto max-w-6xl px-4 py-8">
+        <div className="settings-page-header mb-8 flex items-center gap-4">
           <Button
             onClick={() => navigate("/dashboard")}
             variant="ghost"
@@ -396,24 +398,31 @@ function Settings() {
           >
             <ArrowLeft className="h-5 w-5" />
           </Button>
-          <div>
+          <div className="settings-heading">
+            <p className="settings-kicker">YOUR SPACE</p>
             <h1 className="text-2xl font-bold text-blue-900">Settings</h1>
-            <p className="text-sm text-blue-600">Manage your profile, security and privacy.</p>
+            <p className="text-sm text-blue-600">Manage your profile, privacy, and account security.</p>
           </div>
           <div className="ml-auto"><ThemeToggle /></div>
         </div>
 
         <Tabs value={tab} onValueChange={setTab}>
-          <TabsList className="mb-6 grid h-auto w-full grid-cols-2 gap-1 bg-blue-100/70 p-1 sm:grid-cols-5">
-            <TabsTrigger value="profile">Profile</TabsTrigger>
-            <TabsTrigger value="security">Security</TabsTrigger>
-            <TabsTrigger value="privacy">Privacy</TabsTrigger>
-            <TabsTrigger value="blocked">Blocked</TabsTrigger>
-            <TabsTrigger value="account">Account</TabsTrigger>
-          </TabsList>
+          <div className="settings-layout">
+            <aside className="settings-sidebar">
+              <p className="settings-sidebar-label">SETTINGS MENU</p>
+              <TabsList className="settings-tabs mb-6">
+                <TabsTrigger className="settings-tab" value="profile"><UserRound /><span>Profile</span></TabsTrigger>
+                <TabsTrigger className="settings-tab" value="security"><Shield /><span>Security</span></TabsTrigger>
+                <TabsTrigger className="settings-tab" value="privacy"><Eye /><span>Privacy</span></TabsTrigger>
+                <TabsTrigger className="settings-tab" value="blocked"><Ban /><span>Blocked users</span></TabsTrigger>
+                <TabsTrigger className="settings-tab" value="account"><Settings2 /><span>Account</span></TabsTrigger>
+              </TabsList>
+              <p className="settings-sidebar-note">Your preferences are saved to your Engage account.</p>
+            </aside>
+            <main className="settings-content">
 
           <TabsContent value="profile">
-            <section className="rounded-xl bg-white p-6 shadow-lg sm:p-8">
+            <section className="settings-profile-panel rounded-xl bg-white p-6 shadow-lg sm:p-8">
               <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-xl font-semibold text-blue-900">Profile</h2>
                 <Button asChild variant="outline" size="sm" className="border-blue-300 text-blue-700">
@@ -421,7 +430,7 @@ function Settings() {
                 </Button>
               </div>
 
-              <div className="mb-8 rounded-xl border border-blue-100 bg-blue-50 p-4">
+              <div className="settings-preview mb-8 rounded-xl border border-blue-100 bg-blue-50 p-4">
                 <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-blue-500">
                   Live preview
                 </p>
@@ -469,7 +478,7 @@ function Settings() {
                   variant="outline"
                   onClick={() => void handleAvatarRemove()}
                   disabled={avatarSaving || !currentUser.avatar_url}
-                  className="border-red-200 text-red-700 hover:bg-red-50"
+                  className="settings-remove-picture border-red-200 text-red-700 hover:bg-red-50"
                 >
                   <Trash2 className="mr-2 h-4 w-4" />
                   Remove picture
@@ -681,27 +690,27 @@ function Settings() {
                 )}
               </section>
 
-              <section className="rounded-xl bg-white p-6 shadow-lg sm:p-8">
-                <h2 className="mb-2 text-xl font-semibold text-blue-900">Browser notifications</h2>
-                <p className="mb-4 text-sm text-gray-600">
-                  Get notified about new messages while Engage is closed. Notifications are
-                  delivered only for conversations you can access and are skipped while muted.
+              <section className="settings-notifications-panel rounded-xl bg-white p-6 shadow-lg sm:p-8">
+                <h2 className="mb-2 flex items-center gap-2 text-xl font-semibold text-blue-900"><Bell className="h-5 w-5" /> Notifications</h2>
+                <p className="settings-notification-copy mb-4 text-sm text-gray-600">
+                  Get alerts for new messages while Engage is closed. Muted conversations stay quiet.
                 </p>
                 {pushAvailable ? (
                   <Button
                     onClick={() => void handlePushToggle()}
                     disabled={pushBusy}
-                    className={
+                    className={`settings-notification-button ${
                       pushEnabled
                         ? "border border-blue-300 bg-white text-blue-700 hover:bg-blue-50"
                         : "bg-blue-500 text-white hover:bg-blue-600"
-                    }
+                    }`}
                   >
+                    <Bell className="h-4 w-4" />
                     {pushBusy
                       ? "Updating…"
                       : pushEnabled
-                        ? "Disable browser notifications"
-                        : "Enable browser notifications"}
+                        ? "Turn off notifications"
+                        : "Turn on notifications"}
                   </Button>
                 ) : (
                   <p className="rounded-md bg-blue-50 p-3 text-sm text-blue-700">
@@ -715,13 +724,20 @@ function Settings() {
                 )}
               </section>
 
-              <section className="rounded-xl bg-white p-6 shadow-lg sm:p-8">
+              <section className="settings-google-panel rounded-xl bg-white p-6 shadow-lg sm:p-8">
                 <h2 className="mb-2 text-xl font-semibold text-blue-900">Link a Google account</h2>
                 <p className="mb-4 text-sm text-gray-600">
                   Linking requires a verified Google sign-in and never merges accounts based only on
                   matching email addresses.
                 </p>
-                <GoogleIdentityButton onCredential={handleGoogleLink} text="continue_with" />
+                <div className="settings-google-button">
+                  <GoogleIdentityButton
+                    onCredential={handleGoogleLink}
+                    text="continue_with"
+                    shape="pill"
+                    logoAlignment="center"
+                  />
+                </div>
               </section>
             </div>
           </TabsContent>
@@ -907,7 +923,7 @@ function Settings() {
 
           <TabsContent value="account">
             <div className="space-y-6">
-              <section className="rounded-xl bg-white p-6 shadow-lg sm:p-8">
+              <section className="settings-account-panel rounded-xl bg-white p-6 shadow-lg sm:p-8">
                 <h2 className="mb-5 text-xl font-semibold text-blue-900">Account</h2>
                 <div className="space-y-3 text-sm">
                   <div className="flex justify-between gap-4 rounded-lg bg-gray-50 p-4">
@@ -938,14 +954,13 @@ function Settings() {
                 </Button>
               </section>
 
-              <section className="rounded-xl border border-red-200 bg-white p-6 shadow-lg sm:p-8">
+              <section className="settings-delete-panel rounded-xl border border-red-200 bg-white p-6 shadow-lg sm:p-8">
                 <h2 className="mb-2 flex items-center gap-2 text-xl font-semibold text-red-700">
                   <AlertTriangle className="h-5 w-5" /> Delete account
                 </h2>
                 <p className="mb-4 text-sm text-gray-600">
-                  Your profile is anonymised and you are signed out everywhere. Conversations and
-                  message history remain for the other participants, attributed to “Deleted user”.
-                  This cannot be undone.
+                  Your profile will be anonymised and you’ll be signed out. Your messages remain
+                  visible to others as “Deleted user.” This can’t be undone.
                 </p>
                 <Button variant="destructive" onClick={() => setDeleteOpen(true)}>
                   Delete my account
@@ -953,6 +968,8 @@ function Settings() {
               </section>
             </div>
           </TabsContent>
+            </main>
+          </div>
         </Tabs>
       </div>
 

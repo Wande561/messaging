@@ -142,9 +142,9 @@ export function AddUserPage({ onBack }: AddUserPageProps) {
   };
 
   return (
-    <div className="min-h-screen bg-blue-50">
-      <div className="sticky top-0 z-10 border-b border-blue-200 bg-white p-4 shadow-sm">
-        <div className="mx-auto flex max-w-2xl items-center gap-3">
+    <div className="people-page min-h-screen bg-blue-50">
+      <div className="people-topbar sticky top-0 z-10 border-b border-blue-200 bg-white p-4 shadow-sm">
+        <div className="people-topbar-inner mx-auto flex max-w-5xl items-center gap-3">
           <Button
             variant="ghost"
             size="icon"
@@ -162,15 +162,23 @@ export function AddUserPage({ onBack }: AddUserPageProps) {
         </div>
       </div>
 
-      <div className="mx-auto max-w-2xl p-4 pb-8">
-        <Card className="mb-6 border-blue-200 bg-white shadow-sm">
+      <div className="people-content mx-auto max-w-5xl p-4 pb-8">
+        <section className="people-intro">
+          <div>
+            <p className="people-intro-kicker">ENGAGE COMMUNITY</p>
+            <h2>Find your people.</h2>
+            <p>Meet the people behind the conversations. Search by name or username to get started.</p>
+          </div>
+          <div className="people-intro-mark" aria-hidden="true"><Users /></div>
+        </section>
+        <Card className="people-search-card mb-6 border-blue-200 bg-white shadow-sm">
           <CardHeader className="border-b border-blue-100">
             <CardTitle className="flex items-center gap-2 text-blue-900">
               <Search className="h-5 w-5" />
-              Search users
+              Find someone
             </CardTitle>
             <CardDescription className="text-blue-600">
-              Username and display name searches are case-insensitive.
+              Search the Engage community by username or display name.
             </CardDescription>
           </CardHeader>
           <CardContent className="pt-6">
@@ -234,7 +242,7 @@ export function AddUserPage({ onBack }: AddUserPageProps) {
         )}
 
         {hasSearched && (
-          <Card className="border-blue-200 bg-white shadow-sm">
+          <Card className="people-results-card border-blue-200 bg-white shadow-sm">
             <CardHeader className="border-b border-blue-100">
               <CardTitle className="flex items-center gap-2 text-blue-900">
                 <Users className="h-5 w-5" />
@@ -339,17 +347,19 @@ export function AddUserPage({ onBack }: AddUserPageProps) {
         )}
 
         {!hasSearched && (
-          <Card className="border-blue-200 bg-white shadow-sm">
+          <Card className="people-guide-card border-blue-200 bg-white shadow-sm">
             <CardHeader className="border-b border-blue-100">
+              <p className="people-guide-kicker">A QUICK GUIDE</p>
               <CardTitle className="flex items-center gap-2 text-blue-900">
                 <UserPlus className="h-5 w-5" />
-                Find people on Engage
+                Make a connection
               </CardTitle>
+              <CardDescription>Three simple ways to find the right person.</CardDescription>
             </CardHeader>
-            <CardContent className="pt-6">
+            <CardContent className="people-guide-list pt-6">
               <div className="space-y-4 text-blue-700">
-                <div className="flex items-start gap-3">
-                  <div className="mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-blue-500 text-sm font-semibold text-white">
+                <div className="people-guide-step flex items-start gap-3">
+                  <div className="people-guide-number mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-blue-500 text-sm font-semibold text-white">
                     1
                   </div>
                   <div>
@@ -357,8 +367,8 @@ export function AddUserPage({ onBack }: AddUserPageProps) {
                     <p className="text-sm text-blue-600">Usernames are unique, so the exact handle works best.</p>
                   </div>
                 </div>
-                <div className="flex items-start gap-3">
-                  <div className="mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-blue-500 text-sm font-semibold text-white">
+                <div className="people-guide-step flex items-start gap-3">
+                  <div className="people-guide-number mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-blue-500 text-sm font-semibold text-white">
                     2
                   </div>
                   <div>
@@ -366,8 +376,8 @@ export function AddUserPage({ onBack }: AddUserPageProps) {
                     <p className="text-sm text-blue-600">Display names don't have to be unique, so you may see several people.</p>
                   </div>
                 </div>
-                <div className="flex items-start gap-3">
-                  <div className="mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-blue-500 text-sm font-semibold text-white">
+                <div className="people-guide-step flex items-start gap-3">
+                  <div className="people-guide-number mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-blue-500 text-sm font-semibold text-white">
                     3
                   </div>
                   <div>

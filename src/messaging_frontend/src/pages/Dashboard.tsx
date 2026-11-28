@@ -553,7 +553,6 @@ function Dashboard() {
 
             <footer className="dash-footer">
               <span>Engage / Your day, your way</span>
-              <span>Made for South Africa</span>
             </footer>
           </>
         ) : null}
