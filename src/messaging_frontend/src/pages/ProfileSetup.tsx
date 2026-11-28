@@ -1,212 +1,230 @@
 // src/pages/ProfileSetup.tsx
-import { useState, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Camera, Upload, User, UserRound } from "lucide-react";
 import { useAuth } from "../context/AppContext";
-import { User, Mail, Upload, Camera } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "../components/ui/avatar";
 import { Label } from "../components/ui/label";
 import { Input } from "../components/ui/input";
+import { Textarea } from "../components/ui/textarea";
 import { Button } from "../components/ui/button";
+import { mediaUrl } from "../lib/api";
 
 interface Props {
   onComplete: () => void;
 }
 
+const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
+const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+
 function ProfileSetup({ onComplete }: Props) {
-  const { backendActor, identity } = useAuth();
+  const { currentUser, updateProfile, uploadAvatar } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [username, setUsername] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [bio, setBio] = useState("");
   const [status, setStatus] = useState("");
-  const [profilePicture, setProfilePicture] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!currentUser) return;
+    setUsername(currentUser.username);
+    setDisplayName(currentUser.display_name);
+    setBio(currentUser.bio ?? "");
+    setStatus(currentUser.status);
+  }, [currentUser]);
+
+  useEffect(() => {
+    return () => {
+      if (imagePreview) URL.revokeObjectURL(imagePreview);
+    };
+  }, [imagePreview]);
 
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        alert("File size must be less than 5MB");
-        return;
-      }
-
-      // Check file type
-      if (!file.type.startsWith('image/')) {
-        alert("Please select an image file");
-        return;
-      }
-
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const result = e.target?.result as string;
-        setProfilePicture(result);
-        setImagePreview(result);
-      };
-      reader.readAsDataURL(file);
+    event.target.value = "";
+    if (!file) return;
+    setError("");
+    if (!ALLOWED_TYPES.includes(file.type)) {
+      setError("Please select a JPEG, PNG, WebP, or GIF image.");
+      return;
     }
+    if (file.size > MAX_AVATAR_BYTES) {
+      setError("File size must be less than 5MB.");
+      return;
+    }
+    if (imagePreview) URL.revokeObjectURL(imagePreview);
+    setImagePreview(URL.createObjectURL(file));
+    setAvatarFile(file);
   };
 
   const handleUploadClick = () => {
     fileInputRef.current?.click();
   };
 
-  const registerUser = async (e: React.FormEvent) => {
-    e.preventDefault();
-    console.log("ProfileSetup: Starting registration process...");
-    console.log("ProfileSetup: Username:", username);
-    console.log("ProfileSetup: Identity present:", !!identity);
-    console.log("ProfileSetup: BackendActor present:", !!backendActor);
-    
-    if (backendActor && identity) {
-      try {
-        setSaving(true);
-        const principal = identity.getPrincipal();
-        console.log("ProfileSetup: User principal:", principal.toText());
-
-        console.log("ProfileSetup: Checking if user already exists...");
-        const existingUser = await backendActor.getUser(principal);
-        console.log("ProfileSetup: Existing user check result:", existingUser);
-        
-        if (existingUser && existingUser.length > 0) {
-          console.log("ProfileSetup: User already registered, skipping registration");
-          onComplete();
-          return;
-        }
-        
-        console.log("ProfileSetup: Calling registerUser...");
-        const result = await backendActor.registerUser(username);
-        
-        console.log("ProfileSetup: registerUser result:", result);
-        
-        if ('ok' in result) {
-          console.log("ProfileSetup: Calling updateProfile...");
-          
-          const updateResult = await backendActor.updateProfile(
-            username,
-            profilePicture,
-            status || "Available"
-          );
-          
-          if ('ok' in updateResult) {
-            console.log("ProfileSetup: Profile updated successfully, calling onComplete...");
-            onComplete(); 
-          } else {
-            console.error("ProfileSetup: updateProfile failed:", updateResult);
-          }
-        } else {
-          console.error("ProfileSetup: registerUser failed:", result);
-        }
-      } catch (err) {
-        console.log("Error registering user:", err);
-      } finally {
-        setSaving(false);
+  const saveProfile = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      await updateProfile({
+        username: username.trim(),
+        display_name: displayName.trim(),
+        bio: bio.trim(),
+        status: status.trim(),
+      });
+      if (avatarFile) {
+        await uploadAvatar(avatarFile);
       }
-    } else {
-      console.error("ProfileSetup: Missing backendActor or identity");
+      onComplete();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to save your profile.");
+    } finally {
+      setSaving(false);
     }
   };
 
+  const currentAvatar = imagePreview ?? mediaUrl(currentUser?.avatar_url);
+
   return (
-    <div className="max-w-md mx-auto bg-white p-8 rounded-xl shadow-lg mb-8">
-      <h3 className="text-xl font-semibold text-blue-900 mb-6 text-center">
-        Complete Your Profile
-      </h3>
-      <form onSubmit={registerUser} className="space-y-6">
+    <div className="mx-auto mb-8 max-w-md rounded-xl bg-white p-8 shadow-lg">
+      <h3 className="mb-6 text-center text-xl font-semibold text-blue-900">Complete Your Profile</h3>
+      <form onSubmit={saveProfile} className="space-y-6">
         <div>
-          <Label htmlFor="username" className="text-blue-900 font-medium">
+          <Label htmlFor="username" className="font-medium text-blue-900">
             Username
           </Label>
           <div className="relative mt-1">
-            <User className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-blue-900" />
+            <User className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-blue-900" />
             <Input
               type="text"
               id="username"
               value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              className="pl-10 bg-blue-50 border-gray-300 focus:border-blue-500 text-blue-900"
+              onChange={(event) => setUsername(event.target.value)}
+              className="border-gray-300 bg-blue-50 pl-10 text-blue-900 focus:border-blue-500"
               placeholder="Choose a username"
+              minLength={2}
+              maxLength={64}
               required
             />
           </div>
         </div>
 
         <div>
-          <Label htmlFor="status" className="text-blue-900 font-medium">
-            Status (Optional)
+          <Label htmlFor="displayName" className="font-medium text-blue-900">
+            Display name
           </Label>
           <div className="relative mt-1">
-            <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-blue-900" />
+            <UserRound className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-blue-900" />
             <Input
               type="text"
-              id="status"
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-              className="pl-10 bg-blue-50 border-gray-300 focus:border-blue-500 text-blue-900"
-              placeholder="What's on your mind?"
+              id="displayName"
+              value={displayName}
+              onChange={(event) => setDisplayName(event.target.value)}
+              className="border-gray-300 bg-blue-50 pl-10 text-blue-900 focus:border-blue-500"
+              placeholder="How your name appears to others"
+              minLength={1}
+              maxLength={80}
+              required
             />
           </div>
         </div>
 
         <div>
-          <Label htmlFor="profilePicture" className="text-blue-900 font-medium">
-            Profile Picture (Optional)
+          <Label htmlFor="bio" className="font-medium text-blue-900">
+            Bio (optional)
+          </Label>
+          <Textarea
+            id="bio"
+            value={bio}
+            onChange={(event) => setBio(event.target.value)}
+            className="mt-1 border-gray-300 bg-blue-50 text-blue-900 focus:border-blue-500"
+            placeholder="Tell people a little about yourself"
+            maxLength={500}
+            rows={3}
+          />
+        </div>
+
+        <div>
+          <Label htmlFor="status" className="font-medium text-blue-900">
+            Status (optional)
+          </Label>
+          <div className="relative mt-1">
+            <User className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-blue-900" />
+            <Input
+              type="text"
+              id="status"
+              value={status}
+              onChange={(event) => setStatus(event.target.value)}
+              className="border-gray-300 bg-blue-50 pl-10 text-blue-900 focus:border-blue-500"
+              placeholder="What's on your mind?"
+              maxLength={120}
+            />
+          </div>
+        </div>
+
+        <div>
+          <Label htmlFor="profilePicture" className="font-medium text-blue-900">
+            Profile Picture (optional)
           </Label>
           <div className="mt-2 space-y-3">
-            {/* Image Preview */}
             <div className="flex justify-center">
               <div className="relative">
-                <div className="w-24 h-24 rounded-full bg-blue-100 border-2 border-blue-300 flex items-center justify-center overflow-hidden">
-                  {imagePreview ? (
-                    <img 
-                      src={imagePreview} 
-                      alt="Profile preview" 
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <User className="w-8 h-8 text-blue-400" />
-                  )}
-                </div>
+                <Avatar className="h-24 w-24 border-2 border-blue-300">
+                  <AvatarImage src={currentAvatar} alt="Profile preview" />
+                  <AvatarFallback className="bg-blue-100">
+                    <User className="h-8 w-8 text-blue-400" />
+                  </AvatarFallback>
+                </Avatar>
                 <button
                   type="button"
                   onClick={handleUploadClick}
-                  className="absolute -bottom-1 -right-1 bg-blue-500 text-white p-1.5 rounded-full hover:bg-blue-600 transition-colors"
+                  className="absolute -bottom-1 -right-1 rounded-full bg-blue-500 p-1.5 text-white transition-colors hover:bg-blue-600"
                 >
-                  <Camera className="w-3 h-3" />
+                  <Camera className="h-3 w-3" />
                 </button>
               </div>
             </div>
-            
-            {/* Upload Button */}
+
             <div className="flex justify-center">
               <Button
                 type="button"
                 variant="outline"
                 onClick={handleUploadClick}
-                className="text-blue-600 border-blue-300 hover:bg-blue-50"
+                className="border-blue-300 text-blue-600 hover:bg-blue-50"
               >
-                <Upload className="w-4 h-4 mr-2" />
+                <Upload className="mr-2 h-4 w-4" />
                 {imagePreview ? "Change Picture" : "Upload Picture"}
               </Button>
             </div>
-            
-            {/* Hidden File Input */}
+
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept={ALLOWED_TYPES.join(",")}
               onChange={handleFileUpload}
               className="hidden"
             />
-            
-            {/* File Info */}
-            <p className="text-xs text-blue-600 text-center">
-              Supported formats: JPG, PNG, GIF (Max 5MB)
+
+            <p className="text-center text-xs text-blue-600">
+              Supported formats: JPEG, PNG, WebP, GIF (max 5MB)
             </p>
           </div>
         </div>
 
+        {error && (
+          <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-700">
+            {error}
+          </p>
+        )}
+
         <Button
           type="submit"
-          disabled={saving || !username}
-          className="w-full bg-gradient-to-br from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white font-medium py-3 rounded-xl transition-all duration-200"
+          disabled={saving || !username.trim() || !displayName.trim()}
+          className="w-full rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 py-3 font-medium text-white transition-all duration-200 hover:from-blue-600 hover:to-blue-700"
         >
           {saving ? "Saving..." : "Complete Profile"}
         </Button>

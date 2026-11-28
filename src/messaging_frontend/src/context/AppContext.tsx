@@ -1,335 +1,256 @@
-import React, {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-  FC,
-} from "react";
+import React, { createContext, useContext, useEffect, useState, FC } from "react";
+import type { Identity, ActorSubclass } from "@dfinity/agent";
+import type { _SERVICE } from "../../../declarations/messaging_backend/messaging_backend.did";
+import { disablePushNotifications } from "../lib/push";
 import {
-  AuthClient,
-  AuthClientCreateOptions,
-  AuthClientLoginOptions,
-} from "@dfinity/auth-client";
-import { canisterId as iiCanId } from "../../../declarations/internet_identity";
-import { Actor, ActorSubclass, HttpAgent, Identity } from "@dfinity/agent";
-import { canisterId, idlFactory } from "../../../declarations/messaging_backend";
-import { _SERVICE } from "../../../declarations/messaging_backend/messaging_backend.did";
+  apiRequest,
+  getMyProfile,
+  getPublicProfile,
+  getSearchSuggestions,
+  searchUsers as searchUsersRequest,
+  removeMyAvatar,
+  updateMyProfile,
+  uploadMyAvatar,
+} from "../lib/api";
+import type {
+  AuthUser,
+  ProfileUpdateInput,
+  PublicProfile,
+  UserSearchPage,
+  UserSuggestion,
+} from "../lib/api";
 
-let network = "local";
-if (typeof process !== "undefined" && process.env && process.env.DFX_NETWORK) {
-  network = process.env.DFX_NETWORK;
-} else if (typeof window !== "undefined" && window.location.host.includes("localhost")) {
-  network = "local";
-} else if (typeof window !== "undefined" && window.location.host.includes("icp0.io")) {
-  network = "ic";
-}
-
-const localhost = "http://localhost:4943";
-const host = network === "local" ? localhost : "https://icp0.io";
+export type { AuthUser, ProfileUpdateInput, PublicProfile, UserSearchPage, UserSuggestion };
 
 interface ContextType {
   isAuthenticated: boolean | null;
   backendActor: ActorSubclass<_SERVICE> | null;
   identity: Identity | null;
-  currentUser: any | null;
+  currentUser: AuthUser | null;
+  authError: string | null;
   login: () => void;
-  logout: () => void;
+  loginWithPassword: (email: string, password: string) => Promise<AuthUser>;
+  googleLogin: (credential: string) => Promise<AuthUser>;
+  register: (email: string, password: string, username: string) => Promise<string>;
+  requestPasswordReset: (email: string) => Promise<string>;
+  confirmPasswordReset: (token: string, password: string) => Promise<string>;
+  verifyEmail: (token: string) => Promise<string>;
+  linkGoogle: (credential: string) => Promise<string>;
+  updateProfile: (payload: ProfileUpdateInput) => Promise<AuthUser>;
+  uploadAvatar: (file: File) => Promise<AuthUser>;
+  removeAvatar: () => Promise<AuthUser>;
+  refreshProfile: () => Promise<AuthUser>;
+  fetchPublicProfile: (username: string) => Promise<PublicProfile>;
+  searchUsers: (query: string, page?: number, pageSize?: number) => Promise<UserSearchPage>;
+  searchSuggestions: (query: string) => Promise<UserSuggestion[]>;
+  logout: () => Promise<void>;
   registerUser: (username: string) => Promise<any>;
-  searchUsers: (keyword: string) => Promise<any>;
   sendMessage: (receiver: any, text: string) => Promise<boolean>;
   getMessages: (other: any) => Promise<any[]>;
   getUser: (principal: any) => Promise<any>;
   getUserConversations: () => Promise<any[]>;
 }
 
-const initialContext: ContextType = {
-  identity: null,
+const AuthContext = createContext<ContextType>({
+  isAuthenticated: null,
   backendActor: null,
-  isAuthenticated: false,
+  identity: null,
   currentUser: null,
-  login: (): void => {},
-  logout: (): void => {},
-  registerUser: async () => null,
-  searchUsers: async () => [],
+  authError: null,
+  login: () => {},
+  loginWithPassword: async () => { throw new Error("Authentication is loading"); },
+  googleLogin: async () => { throw new Error("Authentication is loading"); },
+  register: async () => { throw new Error("Authentication is loading"); },
+  requestPasswordReset: async () => { throw new Error("Authentication is loading"); },
+  confirmPasswordReset: async () => { throw new Error("Authentication is loading"); },
+  verifyEmail: async () => { throw new Error("Authentication is loading"); },
+  linkGoogle: async () => { throw new Error("Authentication is loading"); },
+  updateProfile: async () => { throw new Error("Authentication is loading"); },
+  uploadAvatar: async () => { throw new Error("Authentication is loading"); },
+  removeAvatar: async () => { throw new Error("Authentication is loading"); },
+  refreshProfile: async () => { throw new Error("Authentication is loading"); },
+  fetchPublicProfile: async () => { throw new Error("Authentication is loading"); },
+  searchUsers: async () => { throw new Error("Authentication is loading"); },
+  searchSuggestions: async () => { throw new Error("Authentication is loading"); },
+  logout: async () => {},
+  registerUser: async () => ({ err: "Messaging is not migrated yet" }),
   sendMessage: async () => false,
   getMessages: async () => [],
   getUser: async () => null,
   getUserConversations: async () => [],
-};
+});
 
-const AuthContext = createContext<ContextType>(initialContext);
-
-interface DefaultOptions {
-  createOptions: AuthClientCreateOptions;
-  loginOptions: AuthClientLoginOptions;
-}
-
-const defaultOptions: DefaultOptions = {
-  createOptions: {
-    idleOptions: {
-      disableIdle: true,
-    },
-  },
-  loginOptions: {
-    identityProvider:
-      network === "ic"
-        ? "https://identity.ic0.app/#authorize"
-        : `http://${iiCanId}.localhost:4943`, 
-  },
-};
-
-export const useAuthClient = (options = defaultOptions) => {
+export const AuthProvider: FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
-  const [authClient, setAuthClient] = useState<AuthClient | null>(null);
-  const [backendActor, setBackendActor] =
-    useState<ActorSubclass<_SERVICE> | null>(null);
-  const [identity, setIdentity] = useState<Identity | null>(null);
-  const [currentUser, setCurrentUser] = useState<any | null>(null);
-  
-  const serializeUser = (user: any) => {
-    return JSON.parse(JSON.stringify(user, (key, value) =>
-      typeof value === 'bigint' ? value.toString() : value
-    ));
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
+
+  const refreshCurrentUser = async () => {
+    try {
+      const user = await apiRequest<AuthUser>("/api/auth/me");
+      setCurrentUser(user);
+      setIsAuthenticated(true);
+      setAuthError(null);
+      return user;
+    } catch (error) {
+      setCurrentUser(null);
+      setIsAuthenticated(false);
+      if (error instanceof Error && error.message !== "Authentication required" && error.message !== "Session expired") {
+        setAuthError(error.message);
+      }
+      throw error;
+    }
   };
 
   useEffect(() => {
-    initializeAuth();
+    refreshCurrentUser().catch(() => undefined);
   }, []);
 
-  const initializeAuth = async () => {
-    try {
-      const client = await AuthClient.create(options.createOptions);
-      await updateClient(client);
-    } catch (error) {
-      console.error("Auth initialization failed:", error);
-    }
+  useEffect(() => {
+    const expire = () => {
+      setCurrentUser(null);
+      setIsAuthenticated(false);
+      setAuthError("Your session expired. Please sign in again.");
+    };
+    window.addEventListener("engage:auth-expired", expire);
+    return () => window.removeEventListener("engage:auth-expired", expire);
+  }, []);
+
+  const applyUser = (user: AuthUser) => {
+    setCurrentUser(user);
+    setIsAuthenticated(true);
+    setAuthError(null);
+    return user;
   };
 
-  const login = () => {
-    authClient?.login({
-      ...options.loginOptions,
-      onSuccess: () => {
-        updateClient(authClient);
-      },
+  const loginWithPassword = async (email: string, password: string) => {
+    return applyUser(
+      await apiRequest<AuthUser>("/api/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ email, password }),
+      }),
+    );
+  };
+
+  const googleLogin = async (credential: string) => {
+    return applyUser(
+      await apiRequest<AuthUser>("/api/auth/google", {
+        method: "POST",
+        body: JSON.stringify({ credential }),
+      }),
+    );
+  };
+
+  const register = async (email: string, password: string, username: string) => {
+    const result = await apiRequest<{ message: string }>("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify({ email, password, username }),
     });
+    return result.message;
   };
 
-  async function updateClient(client: AuthClient) {
+  const requestPasswordReset = async (email: string) => {
+    const result = await apiRequest<{ message: string }>("/api/auth/password-reset/request", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    });
+    return result.message;
+  };
+
+  const confirmPasswordReset = async (token: string, password: string) => {
+    const result = await apiRequest<{ message: string }>("/api/auth/password-reset/confirm", {
+      method: "POST",
+      body: JSON.stringify({ token, password }),
+    });
+    return result.message;
+  };
+
+  const verifyEmail = async (token: string) => {
+    const result = await apiRequest<{ message: string }>("/api/auth/verify-email", {
+      method: "POST",
+      body: JSON.stringify({ token }),
+    });
+    return result.message;
+  };
+
+  const linkGoogle = async (credential: string) => {
+    const result = await apiRequest<{ message: string }>("/api/auth/link/google", {
+      method: "POST",
+      body: JSON.stringify({ credential }),
+    });
+    return result.message;
+  };
+
+  const updateProfile = async (payload: ProfileUpdateInput) => {
+    return applyUser(await updateMyProfile(payload));
+  };
+
+  const uploadAvatar = async (file: File) => {
+    return applyUser(await uploadMyAvatar(file));
+  };
+
+  const removeAvatar = async () => {
+    return applyUser(await removeMyAvatar());
+  };
+
+  const refreshProfile = async () => {
+    return applyUser(await getMyProfile());
+  };
+
+  const fetchPublicProfile = (username: string) => getPublicProfile(username);
+
+  const searchUsers = (query: string, page = 1, pageSize = 10) =>
+    searchUsersRequest(query, page, pageSize);
+
+  const searchSuggestions = async (query: string) => {
+    const result = await getSearchSuggestions(query);
+    return result.items;
+  };
+
+  const logout = async () => {
+    await disablePushNotifications().catch(() => undefined);
     try {
-      const isAuthenticated = await client.isAuthenticated();
-      setIsAuthenticated(isAuthenticated);
-      setAuthClient(client);
-
-      const _identity = client.getIdentity();
-      setIdentity(_identity);
-
-      let agent = new HttpAgent({
-        host: host,
-        identity: _identity,
-      });
-
-      if (network === "local") {
-        try {
-          await agent.fetchRootKey();
-          console.log("Successfully fetched root key for local development");
-        } catch (error) {
-          console.error("Failed to fetch root key:", error);
-          throw new Error("Cannot connect to local replica. Make sure dfx is running.");
-        }
-      }
-
-      const _backendActor: ActorSubclass<_SERVICE> = Actor.createActor(
-        idlFactory,
-        {
-          agent,
-          canisterId: canisterId,
-        }
-      );
-      setBackendActor(_backendActor);
-
-      if (isAuthenticated) {
-        await restoreUserSession(_backendActor, _identity);
-      }
-    } catch (error) {
-      console.error("Failed to update client:", error);
-    }
-  }
-
-  const restoreUserSession = async (actor: ActorSubclass<_SERVICE>, identity: Identity) => {
-    try {
-      const principal = identity.getPrincipal();
-
-      const storedUser = localStorage.getItem('messagingAppUser');
-      let userFromStorage = null;
-      
-      if (storedUser) {
-        try {
-          userFromStorage = JSON.parse(storedUser);
-          console.log("Found stored user data, validating with backend...");
-        } catch (error) {
-          console.warn("Invalid stored user data, clearing localStorage");
-          localStorage.removeItem('messagingAppUser');
-        }
-      }
-
-      const userData = await actor.getUser(principal);
-      
-      if (userData && userData.length > 0) {
-        const user = { 
-          principal: principal.toString(),
-          ...userData[0] 
-        };
-        const serializedUser = serializeUser(user);
-
-        setCurrentUser(serializedUser);
-
-        localStorage.setItem('messagingAppUser', JSON.stringify(serializedUser));
-        
-        console.log("User session restored successfully:", serializedUser.username);
-        
-        // After user is restored, we can restore conversation state
-        // This will be handled by the Index component when it detects currentUser is set
-        
-      } else {
-        if (userFromStorage) {
-          console.warn("User no longer exists in backend, clearing stored data");
-          localStorage.removeItem('messagingAppUser');
-          localStorage.removeItem('selectedConversationId');
-        }
-        
-
-        setCurrentUser(null);
-        console.log("New user detected - registration required for rewards");
-      }
-    } catch (error) {
-      console.error("Failed to restore user session:", error);
-      localStorage.removeItem('messagingAppUser');
-      localStorage.removeItem('selectedConversationId');
+      await apiRequest<{ message: string }>("/api/auth/logout", { method: "POST" });
+    } finally {
       setCurrentUser(null);
-    }
-  }
-
-  async function logout() {
-    try {
-      await authClient?.logout();
-      setCurrentUser(null);
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem('selectedConversationId');
-        localStorage.removeItem('messagingAppUser');
-      }
-      if (authClient) {
-        await updateClient(authClient);
-      }
-    } catch (error) {
-      console.error("Logout failed:", error);
-    }
-  }
-
-  const registerUser = async (username: string) => {
-    if (!backendActor || !identity) return null;
-    try {
-      const result = await backendActor.registerUser(username);
-      if ('ok' in result) {
-        const user = {
-          principal: identity.getPrincipal().toString(),
-          username: username,
-          profilePicture: "",
-          status: "Available",
-        };
-        const serializedUser = serializeUser(user);
-        setCurrentUser(serializedUser);
-        localStorage.setItem('messagingAppUser', JSON.stringify(serializedUser));
-
-        console.log("✅ " + result.ok);
-        
-        return result;
-      }
-      return result;
-    } catch (err) {
-      console.error("registerUser error:", err);
-      return { err: "Registration failed" };
+      setIsAuthenticated(false);
+      setAuthError(null);
+      localStorage.removeItem("selectedConversationId");
+      localStorage.removeItem("messagingAppUser");
     }
   };
 
-  const searchUsers = async (keyword: string) => {
-    if (!backendActor) return [];
-    try {
-      return await backendActor.searchUsers(keyword);
-    } catch (err) {
-      console.error("searchUsers error:", err);
-      return [];
-    }
-  };
-
-  const sendMessage = async (receiver: any, text: string) => {
-    if (!backendActor || !identity) return false;
-    try {
-      const result = await backendActor.sendMessage(receiver, text);
-      return 'ok' in result;
-    } catch (err) {
-      console.error("sendMessage error:", err);
-      return false;
-    }
-  };
-
-  const getMessages = async (other: any) => {
-    if (!backendActor || !identity) return [];
-    try {
-      return await backendActor.getMessages(identity.getPrincipal(), other);
-    } catch (err) {
-      console.error("getMessages error:", err);
-      return [];
-    }
-  };
-
-  const getUser = async (principal: any) => {
-    if (!backendActor) return null;
-    try {
-      const result = await backendActor.getUser(principal);
-      return result.length > 0 ? result[0] : null;
-    } catch (err) {
-      console.error("getUser error:", err);
-      return null;
-    }
-  };
-
-  const getUserConversations = async () => {
-    if (!backendActor || !identity) {
-      return [];
-    }
-    try {
-      const conversations = await backendActor.getUserMessages(identity.getPrincipal());
-      return conversations;
-    } catch (err) {
-      console.error("getUserConversations error:", err);
-      return [];
-    }
-  };
-
-  return {
+  const value: ContextType = {
     isAuthenticated,
-    backendActor,
-    login,
-    logout,
-    identity,
+    backendActor: null,
+    identity: null,
     currentUser,
-    registerUser,
+    authError,
+    login: () => {},
+    loginWithPassword,
+    googleLogin,
+    register,
+    requestPasswordReset,
+    confirmPasswordReset,
+    verifyEmail,
+    linkGoogle,
+    updateProfile,
+    uploadAvatar,
+    removeAvatar,
+    refreshProfile,
+    fetchPublicProfile,
     searchUsers,
-    sendMessage,
-    getMessages,
-    getUser,
-    getUserConversations,
+    searchSuggestions,
+    logout,
+    // Messaging stays on the legacy boundary until its separate migration phase.
+    registerUser: async () => ({ err: "Messaging is not migrated yet" }),
+    sendMessage: async () => false,
+    getMessages: async () => [],
+    getUser: async () => null,
+    getUserConversations: async () => [],
   };
-};
 
-interface LayoutProps {
-  children: React.ReactNode;
-}
-
-export const AuthProvider: FC<LayoutProps> = ({ children }) => {
-  const auth = useAuthClient();
-
-  return <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
 
 export const useAuth = () => useContext(AuthContext);

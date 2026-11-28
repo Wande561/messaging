@@ -2,27 +2,44 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>Messaging App</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Engage — Discover, connect, grow</title>
     <meta
       name="description"
-      content="Beautiful modern messaging app with purple theme"
+      content="Discover places, opportunities and ideas across South Africa, stay close to your people, and keep your money in view."
     />
+    <meta name="theme-color" content="#26221c" />
+    <link rel="icon" type="image/svg+xml" href="/engage-mark.svg" />
 
-    <meta property="og:title" content="176f0be4-bd26-429a-b31b-1ca016b96114" />
-    <meta property="og:description" content="Lovable Generated Project" />
+    <meta property="og:title" content="Engage — Private messaging" />
+    <meta
+      property="og:description"
+      content="A private, beautifully simple place for real conversations."
+    />
     <meta property="og:type" content="website" />
+    <meta property="og:image" content="/engage-mark.svg" />
+
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Engage — Private messaging" />
     <meta
-      property="og:image"
-      content="https://lovable.dev/opengraph-image-p98pqg.png"
+      name="twitter:description"
+      content="A private, beautifully simple place for real conversations."
     />
 
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:site" content="@lovable_dev" />
-    <meta
-      name="twitter:image"
-      content="https://lovable.dev/opengraph-image-p98pqg.png"
-    />
+    <script>
+      (function () {
+        try {
+          var stored =
+            localStorage.getItem("engage_theme") ||
+            localStorage.getItem("engage_auth_theme_v3");
+          var theme = stored === "light" ? "light" : "dark";
+          document.documentElement.classList.toggle("dark", theme === "dark");
+          document.documentElement.style.colorScheme = theme;
+        } catch (error) {
+          document.documentElement.classList.add("dark");
+        }
+      })();
+    </script>
   </head>
 
   <body>

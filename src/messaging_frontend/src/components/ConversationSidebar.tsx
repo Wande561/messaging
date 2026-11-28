@@ -4,7 +4,7 @@ import { Input } from "../components/ui/input";
 import { Button } from "../components/ui/button";
 import { useAuth } from "../context/AppContext";
 import { useState, useCallback, useEffect, forwardRef, useImperativeHandle } from "react";
-import { Principal } from "@dfinity/principal";
+import type { Principal } from "@dfinity/principal";
 
 interface Conversation {
   id: string;
@@ -16,7 +16,7 @@ interface Conversation {
 }
 
 interface SearchResult {
-  principal: Principal;
+  id: string;
   user: {
     username: string;
     profilePicture: string;
@@ -119,15 +119,18 @@ export const ConversationSidebar = forwardRef<ConversationSidebarRef, Conversati
 
     setIsSearching(true);
     try {
-      const results = await searchUsers(query);
-      if (results) {
-        const formattedResults: SearchResult[] = results.map(([principal, user]: [Principal, any]) => ({
-          principal,
-          user
-        }));
-        setSearchResults(formattedResults);
-        setShowSearchResults(true);
-      }
+      const results = await searchUsers(query, 1, 8);
+      const formattedResults: SearchResult[] = results.items.map((person) => ({
+        id: person.id,
+        user: {
+          username: person.username,
+          profilePicture: person.avatar_url ?? "",
+          status: person.status,
+          online: false,
+        },
+      }));
+      setSearchResults(formattedResults);
+      setShowSearchResults(true);
     } catch (error) {
       console.error("Search error:", error);
     } finally {
@@ -142,7 +145,7 @@ export const ConversationSidebar = forwardRef<ConversationSidebarRef, Conversati
   };
 
   const handleStartConversation = (result: SearchResult) => {
-    const conversationId = result.principal.toText();
+    const conversationId = result.id;
     onConversationSelect(conversationId);
     setSearchQuery("");
     setShowSearchResults(false);
@@ -232,7 +235,7 @@ export const ConversationSidebar = forwardRef<ConversationSidebarRef, Conversati
             ) : (
               searchResults.map((result) => (
                 <div
-                  key={result.principal.toText()}
+                  key={result.id}
                   onClick={() => handleStartConversation(result)}
                   className="flex items-center gap-3 p-2 cursor-pointer hover:bg-white rounded-lg transition-colors"
                 >

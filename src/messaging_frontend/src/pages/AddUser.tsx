@@ -1,235 +1,378 @@
-//import React, { useState } from 'react';
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { ArrowLeft, Search, UserPlus, MessageCircle, Users } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  MessageCircle,
+  Search,
+  UserPlus,
+  Users,
+} from "lucide-react";
 import { useAuth } from "@/context/AppContext";
-import { Principal } from "@dfinity/principal";
-import { useState } from "react";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { createConversation, mediaUrl } from "@/lib/api";
+import type { UserSearchPage, UserSuggestion } from "@/lib/api";
 
 interface AddUserPageProps {
-  onBack: () => void;
-  onStartConversation: (userId: string) => void;
+  onBack?: () => void;
+  onStartConversation?: (userId: string) => void;
 }
 
-interface SearchResult {
-  principal: Principal;
-  user: {
-    username: string;
-    profilePicture: string;
-    status: string;
-    online: boolean;
-  };
+const PAGE_SIZE = 8;
+
+function initials(name: string) {
+  return name
+    .split(/\s+/)
+    .map((part) => part.charAt(0))
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 }
 
-export function AddUserPage({ onBack, onStartConversation }: AddUserPageProps) {
-  const { searchUsers } = useAuth();
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
+function PersonAvatar({ name, src, className }: { name: string; src: string | null; className?: string }) {
+  return (
+    <Avatar className={className ?? "h-12 w-12"}>
+      <AvatarImage src={mediaUrl(src)} alt={name} />
+      <AvatarFallback className="bg-blue-200 text-blue-900">{initials(name)}</AvatarFallback>
+    </Avatar>
+  );
+}
+
+export function AddUserPage({ onBack }: AddUserPageProps) {
+  const { searchUsers, searchSuggestions, isAuthenticated } = useAuth();
+  const navigate = useNavigate();
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [results, setResults] = useState<UserSearchPage | null>(null);
+  const [suggestions, setSuggestions] = useState<UserSuggestion[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  const [isSuggesting, setIsSuggesting] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
+  const [error, setError] = useState("");
+  const [startingId, setStartingId] = useState<string | null>(null);
 
-  const handleSearch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!searchQuery.trim()) return;
+  useEffect(() => {
+    if (isAuthenticated === false) navigate("/", { replace: true });
+  }, [isAuthenticated, navigate]);
 
+  useEffect(() => {
+    const term = query.trim();
+    if (!term) {
+      setSuggestions([]);
+      return;
+    }
+    let cancelled = false;
+    const handle = window.setTimeout(async () => {
+      setIsSuggesting(true);
+      try {
+        const items = await searchSuggestions(term);
+        if (!cancelled) setSuggestions(items);
+      } catch {
+        if (!cancelled) setSuggestions([]);
+      } finally {
+        if (!cancelled) setIsSuggesting(false);
+      }
+    }, 250);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(handle);
+    };
+  }, [query, searchSuggestions]);
+
+  const runSearch = async (nextPage = 1) => {
+    const term = query.trim();
+    if (!term) return;
     setIsSearching(true);
     setHasSearched(true);
+    setError("");
     try {
-      const results = await searchUsers(searchQuery);
-      if (results) {
-        const formattedResults: SearchResult[] = results.map(([principal, user]: [Principal, any]) => ({
-          principal,
-          user
-        }));
-        setSearchResults(formattedResults);
-      } else {
-        setSearchResults([]);
-      }
-    } catch (error) {
-      console.error('Search failed:', error);
-      setSearchResults([]);
+      const response = await searchUsers(term, nextPage, PAGE_SIZE);
+      setResults(response);
+      setPage(response.page);
+    } catch (err) {
+      setResults(null);
+      setError(err instanceof Error ? err.message : "Search failed. Please try again.");
     } finally {
       setIsSearching(false);
     }
   };
 
-  const handleStartConversation = (result: SearchResult) => {
-    console.log(result);
-    const conversationId = result.principal.toText();
-    onStartConversation(conversationId);
-    onBack();
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    await runSearch(1);
+  };
+
+  const handleSuggestion = async (suggestion: UserSuggestion) => {
+    setQuery(suggestion.username);
+    setIsSearching(true);
+    setHasSearched(true);
+    setError("");
+    try {
+      const response = await searchUsers(suggestion.username, 1, PAGE_SIZE);
+      setResults(response);
+      setPage(response.page);
+    } catch (err) {
+      setResults(null);
+      setError(err instanceof Error ? err.message : "Search failed. Please try again.");
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const goBack = () => (onBack ? onBack() : navigate(-1));
+
+  const startConversation = async (personId: string) => {
+    setStartingId(personId);
+    setError("");
+    try {
+      const conversation = await createConversation(personId);
+      navigate(`/chat?c=${encodeURIComponent(conversation.id)}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to start the conversation.");
+    } finally {
+      setStartingId(null);
+    }
   };
 
   return (
-    <div className="min-h-full bg-blue-50">
-      {/* Header */}
-      <div className="bg-white border-b border-blue-200 p-4 shadow-sm sticky top-0 z-10">
-        <div className="flex items-center gap-3">
+    <div className="min-h-screen bg-blue-50">
+      <div className="sticky top-0 z-10 border-b border-blue-200 bg-white p-4 shadow-sm">
+        <div className="mx-auto flex max-w-2xl items-center gap-3">
           <Button
             variant="ghost"
             size="icon"
-            onClick={onBack}
-            className="h-9 w-9 text-blue-900 hover:text-blue-700 hover:bg-blue-100"
+            onClick={goBack}
+            className="h-9 w-9 text-blue-900 hover:bg-blue-100 hover:text-blue-700"
+            aria-label="Back"
           >
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <div>
-            <h1 className="text-xl font-semibold text-blue-900">Add New Contact</h1>
-            <p className="text-sm text-blue-600">Find and connect with other users</p>
+            <h1 className="text-xl font-semibold text-blue-900">Discover people</h1>
+            <p className="text-sm text-blue-600">Find people by username or display name</p>
           </div>
+          <div className="ml-auto"><ThemeToggle /></div>
         </div>
       </div>
 
-      {/* Content */}
-      <div className="p-4 max-w-2xl mx-auto pb-8">
-        {/* Search Section */}
-        <Card className="bg-white border-blue-200 shadow-sm mb-6">
+      <div className="mx-auto max-w-2xl p-4 pb-8">
+        <Card className="mb-6 border-blue-200 bg-white shadow-sm">
           <CardHeader className="border-b border-blue-100">
-            <CardTitle className="text-blue-900 flex items-center gap-2">
+            <CardTitle className="flex items-center gap-2 text-blue-900">
               <Search className="h-5 w-5" />
-              Search Users
+              Search users
             </CardTitle>
             <CardDescription className="text-blue-600">
-              Enter a username to find users to chat with
+              Username and display name searches are case-insensitive.
             </CardDescription>
           </CardHeader>
           <CardContent className="pt-6">
-            <form onSubmit={handleSearch} className="space-y-4">
+            <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="search" className="text-blue-900 font-medium">Username</Label>
+                <Label htmlFor="search" className="font-medium text-blue-900">
+                  Search
+                </Label>
                 <div className="flex gap-2">
                   <Input
                     id="search"
-                    value={searchQuery}
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
-                    placeholder="Enter username to search..."
-                    className="flex-1 border-blue-200 focus:border-blue-500 text-blue-900"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder="Enter a username or display name..."
+                    className="flex-1 border-blue-200 text-blue-900 focus:border-blue-500"
+                    autoComplete="off"
                   />
-                  <Button 
-                    type="submit" 
-                    disabled={isSearching || !searchQuery.trim()}
-                    className="bg-blue-500 hover:bg-blue-600 text-white px-6"
+                  <Button
+                    type="submit"
+                    disabled={isSearching || !query.trim()}
+                    className="bg-blue-500 px-6 text-white hover:bg-blue-600"
                   >
-                    {isSearching ? (
-                      <>
-                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                        Searching...
-                      </>
-                    ) : (
-                      <>
-                        <Search className="h-4 w-4 mr-2" />
-                        Search
-                      </>
-                    )}
+                    {isSearching ? "Searching..." : "Search"}
                   </Button>
                 </div>
               </div>
+              {(isSuggesting || suggestions.length > 0) && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-medium uppercase tracking-wide text-blue-500">
+                    Suggestions
+                  </span>
+                  {isSuggesting && suggestions.length === 0 ? (
+                    <span className="text-xs text-blue-500">Loading…</span>
+                  ) : (
+                    suggestions.map((suggestion) => (
+                      <button
+                        key={suggestion.username}
+                        type="button"
+                        onClick={() => void handleSuggestion(suggestion)}
+                        className="rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-sm text-blue-800 transition-colors hover:bg-blue-100"
+                      >
+                        {suggestion.display_name}
+                        <span className="ml-1 text-blue-500">@{suggestion.username}</span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
             </form>
           </CardContent>
         </Card>
 
-        {/* Search Results */}
+        {error && (
+          <div
+            role="alert"
+            className="mb-6 flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
         {hasSearched && (
-          <Card className="bg-white border-blue-200 shadow-sm">
+          <Card className="border-blue-200 bg-white shadow-sm">
             <CardHeader className="border-b border-blue-100">
-              <CardTitle className="text-blue-900 flex items-center gap-2">
+              <CardTitle className="flex items-center gap-2 text-blue-900">
                 <Users className="h-5 w-5" />
-                Search Results
+                Results
               </CardTitle>
               <CardDescription className="text-blue-600">
-                {searchResults.length > 0 
-                  ? `Found ${searchResults.length} user${searchResults.length === 1 ? '' : 's'}`
-                  : 'No users found'}
+                {isSearching
+                  ? "Searching…"
+                  : results
+                    ? `${results.total} ${results.total === 1 ? "person" : "people"} found`
+                    : "No results"}
               </CardDescription>
             </CardHeader>
             <CardContent className="pt-6">
-              {searchResults.length > 0 ? (
-                <div className="space-y-3">
-                  {searchResults.map((result, index) => (
-                    <div 
-                      key={index} 
-                      className="flex items-center justify-between p-4 bg-blue-50 rounded-lg border border-blue-200 hover:bg-blue-100 transition-colors"
-                    >
-                      <div className="flex items-center gap-3">
-                        <Avatar className="h-12 w-12">
-                          <AvatarImage src={result.user.profilePicture} />
-                          <AvatarFallback className="bg-blue-200 text-blue-900">
-                            {result.user.username.charAt(0).toUpperCase()}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2">
-                            <h3 className="font-semibold text-blue-900">{result.user.username}</h3>
-                          </div>
-                          {result.user.status && (
-                            <p className="text-sm text-blue-600 mt-1">{result.user.status}</p>
-                          )}
-                          <p className="text-xs text-blue-500 mt-1 font-mono">
-                            ID: {result.principal.toText().slice(0, 20)}...
-                          </p>
-                        </div>
+              {isSearching ? (
+                <div className="space-y-3" aria-label="Loading results">
+                  {[0, 1, 2].map((index) => (
+                    <div key={index} className="flex animate-pulse items-center gap-3 rounded-lg bg-blue-50 p-4">
+                      <div className="h-12 w-12 rounded-full bg-blue-200" />
+                      <div className="flex-1 space-y-2">
+                        <div className="h-3 w-32 rounded bg-blue-200" />
+                        <div className="h-3 w-20 rounded bg-blue-100" />
                       </div>
-                      <Button
-                        onClick={() => handleStartConversation(result)}
-                        size="sm"
-                        className="bg-blue-500 hover:bg-blue-600 text-white"
-                      >
-                        <MessageCircle className="h-4 w-4 mr-2" />
-                        Start Chat
-                      </Button>
                     </div>
                   ))}
                 </div>
-              ) : hasSearched && !isSearching ? (
-                <div className="text-center py-8">
-                  <UserPlus className="h-12 w-12 text-blue-300 mx-auto mb-4" />
-                  <p className="text-blue-600 mb-2">No users found with that username</p>
-                  <p className="text-sm text-blue-500">Try searching with a different username</p>
+              ) : results && results.items.length > 0 ? (
+                <>
+                  <div className="space-y-3">
+                    {results.items.map((person) => (
+                      <div
+                        key={person.id}
+                        className="flex items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 p-4 transition-colors hover:bg-blue-100"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <PersonAvatar name={person.display_name} src={person.avatar_url} />
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold text-blue-900">{person.display_name}</p>
+                            <p className="truncate text-sm text-blue-600">@{person.username}</p>
+                            {(person.status || person.bio) && (
+                              <p className="mt-1 truncate text-xs text-blue-500">
+                                {person.status || person.bio}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex flex-shrink-0 gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => navigate(`/u/${encodeURIComponent(person.username)}`)}
+                            className="border-blue-300 text-blue-700 hover:bg-blue-50"
+                          >
+                            View
+                          </Button>
+                          <Button
+                            size="sm"
+                            onClick={() => void startConversation(person.id)}
+                            disabled={startingId === person.id}
+                            className="bg-blue-500 text-white hover:bg-blue-600"
+                          >
+                            <MessageCircle className="mr-1.5 h-4 w-4" />
+                            {startingId === person.id ? "Opening…" : "Message"}
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-6 flex items-center justify-between">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={page <= 1}
+                      onClick={() => void runSearch(page - 1)}
+                      className="border-blue-300 text-blue-700"
+                    >
+                      <ChevronLeft className="mr-1 h-4 w-4" />
+                      Previous
+                    </Button>
+                    <span className="text-sm text-blue-600">Page {page}</span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={!results.has_more}
+                      onClick={() => void runSearch(page + 1)}
+                      className="border-blue-300 text-blue-700"
+                    >
+                      Next
+                      <ChevronRight className="ml-1 h-4 w-4" />
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <div className="py-8 text-center">
+                  <UserPlus className="mx-auto mb-4 h-12 w-12 text-blue-300" />
+                  <p className="mb-2 text-blue-600">No people found for that search</p>
+                  <p className="text-sm text-blue-500">Try a different username or display name.</p>
                 </div>
-              ) : null}
+              )}
             </CardContent>
           </Card>
         )}
 
-        {/* Help Section */}
         {!hasSearched && (
-          <Card className="bg-white border-blue-200 shadow-sm">
+          <Card className="border-blue-200 bg-white shadow-sm">
             <CardHeader className="border-b border-blue-100">
-              <CardTitle className="text-blue-900 flex items-center gap-2">
+              <CardTitle className="flex items-center gap-2 text-blue-900">
                 <UserPlus className="h-5 w-5" />
-                How to Add Contacts
+                Find people on Engage
               </CardTitle>
             </CardHeader>
             <CardContent className="pt-6">
               <div className="space-y-4 text-blue-700">
                 <div className="flex items-start gap-3">
-                  <div className="w-6 h-6 bg-blue-500 text-white rounded-full flex items-center justify-center text-sm font-semibold flex-shrink-0 mt-0.5">
+                  <div className="mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-blue-500 text-sm font-semibold text-white">
                     1
                   </div>
                   <div>
-                    <p className="font-medium">Search for Users</p>
-                    <p className="text-sm text-blue-600">Enter the exact username of the person you want to chat with</p>
+                    <p className="font-medium">Search by username</p>
+                    <p className="text-sm text-blue-600">Usernames are unique, so the exact handle works best.</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
-                  <div className="w-6 h-6 bg-blue-500 text-white rounded-full flex items-center justify-center text-sm font-semibold flex-shrink-0 mt-0.5">
+                  <div className="mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-blue-500 text-sm font-semibold text-white">
                     2
                   </div>
                   <div>
-                    <p className="font-medium">Start Conversation</p>
-                    <p className="text-sm text-blue-600">Click "Start Chat" to begin messaging with them</p>
+                    <p className="font-medium">Or search by display name</p>
+                    <p className="text-sm text-blue-600">Display names don't have to be unique, so you may see several people.</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
-                  <div className="w-6 h-6 bg-blue-500 text-white rounded-full flex items-center justify-center text-sm font-semibold flex-shrink-0 mt-0.5">
+                  <div className="mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-blue-500 text-sm font-semibold text-white">
                     3
                   </div>
                   <div>
-                    <p className="font-medium">Chat Instantly</p>
-                    <p className="text-sm text-blue-600">Your conversation will appear in the sidebar and you can start messaging immediately</p>
+                    <p className="font-medium">Open a public profile</p>
+                    <p className="text-sm text-blue-600">View their bio, status and joined date, then start a conversation.</p>
                   </div>
                 </div>
               </div>

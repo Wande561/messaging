@@ -2,8 +2,10 @@ import { useState, useEffect, useRef } from "react";
 import { ConversationSidebar, ConversationSidebarRef } from "../components/ConversationSidebar";
 import { ChatArea } from "../components/ChatArea";
 import { AddUserPage } from "./AddUser";
-import { WalletPage } from "./Wallet";
+import Wallet from "./Wallet";
 import { useAuth } from "../context/AppContext";
+import { Button } from "../components/ui/button";
+import { MessageSquare } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Principal } from "@dfinity/principal";
 import { useIsMobile } from "../hooks/use-mobile";
@@ -168,6 +170,30 @@ const Index = () => {
     );
   }
 
+  if (isAuthenticated && currentUser) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-white">
+        <header className="container mx-auto flex items-center justify-between px-4 py-8">
+          <div className="flex items-center gap-3"><MessageSquare className="h-8 w-8 text-blue-500" /><h1 className="text-3xl font-bold text-blue-900">Engage</h1></div>
+          <Button variant="outline" onClick={() => navigate("/settings")}>Account settings</Button>
+        </header>
+        <main className="mx-auto mt-12 max-w-xl rounded-xl bg-white p-8 text-center shadow-lg">
+          <h2 className="text-2xl font-bold text-blue-900">Welcome, {currentUser.display_name}</h2>
+          <p className="mt-1 text-blue-600">@{currentUser.username}</p>
+          <p className="mt-3 text-gray-600">Your profile is ready. Open your conversations to start chatting.</p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <Button className="bg-blue-500 text-white hover:bg-blue-600" onClick={() => navigate("/discover")}>
+              Discover people
+            </Button>
+            <Button variant="outline" className="border-blue-300 text-blue-700" onClick={() => navigate(`/u/${encodeURIComponent(currentUser.username)}`)}>
+              View public profile
+            </Button>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   if (currentView === 'addUser') {
     return (
       <AddUserPage 
@@ -179,9 +205,7 @@ const Index = () => {
 
   if (currentView === 'wallet') {
     return (
-      <WalletPage 
-        onBack={handleBackToChat}
-      />
+      <Wallet />
     );
   }
 
