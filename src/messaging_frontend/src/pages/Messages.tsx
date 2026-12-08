@@ -1115,7 +1115,8 @@ function Messages() {
             variant="ghost"
             size="icon"
             onClick={() => void logout().finally(() => navigate("/"))}
-            aria-label="Sign out"
+            aria-label="Log out"
+            title="Log out"
           >
             <LogOut className="h-4 w-4 text-blue-700" />
           </Button>

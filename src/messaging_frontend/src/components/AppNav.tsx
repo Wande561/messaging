@@ -1,7 +1,8 @@
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 import {
   Compass,
   LayoutDashboard,
+  LogOut,
   MessageCircle,
   Settings2,
   WalletCards,
@@ -29,7 +30,8 @@ function initials(name: string) {
 }
 
 export function AppNav() {
-  const { currentUser } = useAuth();
+  const { currentUser, logout } = useAuth();
+  const navigate = useNavigate();
 
   return (
     <header className="engage-nav">
@@ -61,6 +63,16 @@ export function AppNav() {
             </Avatar>
             <Settings2 className="hidden h-3.5 w-3.5 sm:block" />
           </Link>
+          <button
+            type="button"
+            className="engage-nav-logout"
+            onClick={() => void logout().finally(() => navigate("/", { replace: true }))}
+            aria-label="Log out"
+            title="Log out"
+          >
+            <LogOut className="h-4 w-4" />
+            <span className="hidden sm:inline">Log out</span>
+          </button>
         </div>
       </div>
     </header>

@@ -207,7 +207,7 @@ function Login() {
               <span>Open your dashboard</span>
               <span className="authx-submit-arrow"><ArrowRight className="h-4 w-4" /></span>
             </button>
-            <p className="authx-switch"><button type="button" onClick={() => void logout()}>Sign out</button></p>
+            <p className="authx-switch"><button type="button" onClick={() => void logout()}>Log out</button></p>
           </section>
         </div>
       </main>

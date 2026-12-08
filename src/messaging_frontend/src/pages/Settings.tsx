@@ -950,7 +950,7 @@ function Settings() {
                   variant="outline"
                   className="mt-6 w-full border-blue-300 text-blue-700"
                 >
-                  Sign out
+                  Log out
                 </Button>
               </section>
 

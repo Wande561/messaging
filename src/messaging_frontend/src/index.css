@@ -3347,3 +3347,24 @@ body :is(h1,h2,h3,h4) { font-family: Inter, "Helvetica Neue", Arial, ui-sans-ser
 .pp-login:hover { border-color: var(--x-accent, var(--app-accent)); color: var(--x-accent, var(--app-accent)); }
 .authx-light .authx-login { background: rgba(255,255,255,.65); border-color: rgba(12,28,66,.12); color: #101b30; }
 .authx-light .authx-login:hover { border-color: #2563eb; color: #2563eb; }
+
+/* Explicit log out action in the main navigation */
+.engage-nav-logout {
+  display: inline-flex;
+  height: 38px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 1px solid var(--app-line);
+  border-radius: 9999px;
+  background: var(--app-panel);
+  color: var(--app-muted);
+  font-size: 10.5px;
+  font-weight: 650;
+  white-space: nowrap;
+  transition: border-color 160ms ease, color 160ms ease, background 160ms ease;
+}
+.engage-nav-logout:hover { border-color: var(--app-clay); color: var(--app-clay); }
+@media (max-width: 640px) {
+  .engage-nav-logout { width: 38px; padding: 0; justify-content: center; }
+}
