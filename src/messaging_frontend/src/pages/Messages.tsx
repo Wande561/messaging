@@ -34,7 +34,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { MessageItem } from "@/components/chat/MessageItem";
 import { EngageMark } from "@/components/EngageMark";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { ConversationMenu } from "@/components/chat/ConversationMenu";
 import { GroupDialog } from "@/components/chat/GroupDialog";
 import { ForwardDialog } from "@/components/chat/ForwardDialog";
@@ -959,9 +958,6 @@ function Messages() {
                 {unreadTotal}
               </span>
             )}
-          </div>
-          <div className="flex items-center gap-2">
-            <ThemeToggle />
           </div>
         </div>
         <nav className="chat-sidebar-appnav">

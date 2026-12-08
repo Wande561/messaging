@@ -550,10 +550,6 @@ function Dashboard() {
                 </div>
               ))}
             </div>
-
-            <footer className="dash-footer">
-              <span>Engage / Your day, your way</span>
-            </footer>
           </>
         ) : null}
       </main>

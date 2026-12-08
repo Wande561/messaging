@@ -425,10 +425,6 @@ function Discover() {
           </>
         )}
 
-        <footer className="dash-footer">
-          <span>Engage / Discover South Africa</span>
-          <span>Curated, not endless</span>
-        </footer>
       </main>
     </div>
   );

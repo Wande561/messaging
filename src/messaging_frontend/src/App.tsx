@@ -7,7 +7,7 @@ import Messages from "./pages/Messages";
 import Dashboard from "./pages/Dashboard";
 import Discover from "./pages/Discover";
 import NotFound from "./pages/NotFound";
-import Login from "./pages/Login";
+import Landing from "./pages/Landing";
 import Settings from "./pages/Settings";
 import VerifyEmail from "./pages/VerifyEmail";
 import PasswordReset from "./pages/PasswordReset";
@@ -30,7 +30,8 @@ const App = () => {
           <Sonner />
           <BrowserRouter>
             <Routes>
-              <Route path="/" element={<Login />} />
+              <Route path="/" element={<Landing />} />
+              <Route path="/login" element={<Landing initialAuth="login" />} />
               <Route path="/verify-email" element={<VerifyEmail />} />
               <Route path="/reset-password" element={<PasswordReset />} />
               <Route

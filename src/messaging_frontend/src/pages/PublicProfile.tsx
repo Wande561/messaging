@@ -17,7 +17,6 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/AppContext";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { useRealtime } from "@/hooks/useRealtime";
 import { blockUser, createConversation, mediaUrl, unblockUser } from "@/lib/api";
 import type { PublicProfile as PublicProfileData, RealtimeEvent } from "@/lib/api";
@@ -193,9 +192,8 @@ function PublicProfile() {
             {currentUser ? (
               <Link to="/dashboard" className="pp-login"><LayoutDashboardIcon /> Open Engage</Link>
             ) : (
-              <Link to="/" className="pp-login"><LogIn className="h-3.5 w-3.5" /> Log in</Link>
+              <Link to="/login" className="pp-login"><LogIn className="h-3.5 w-3.5" /> Log in</Link>
             )}
-            <ThemeToggle />
           </div>
         </header>
 
@@ -384,10 +382,6 @@ function PublicProfile() {
           </div>
         ) : null}
 
-        <footer className="pp-foot">
-          <span>Engage / Member profile</span>
-          <span>Private by design · 2026</span>
-        </footer>
       </div>
     </main>
   );

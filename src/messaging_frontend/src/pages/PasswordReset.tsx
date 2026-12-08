@@ -65,7 +65,7 @@ export default function PasswordReset() {
           <span className="authx-submit-arrow">{busy ? <span className="authx-spinner" /> : <ArrowRight className="h-4 w-4" />}</span>
         </button>
       </form>
-      <Link className="authx-link" to="/">← Return to log in</Link>
+      <Link className="authx-link" to="/login">← Return to log in</Link>
     </AuthShell>
   );
 }

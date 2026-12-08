@@ -34,7 +34,6 @@ import {
   AlertDialogTitle,
 } from "../components/ui/alert-dialog";
 import { GoogleIdentityButton } from "../components/GoogleIdentityButton";
-import { ThemeToggle } from "../components/ThemeToggle";
 import {
   currentPushSubscription,
   disablePushNotifications,
@@ -403,7 +402,6 @@ function Settings() {
             <h1 className="text-2xl font-bold text-blue-900">Settings</h1>
             <p className="text-sm text-blue-600">Manage your profile, privacy, and account security.</p>
           </div>
-          <div className="ml-auto"><ThemeToggle /></div>
         </div>
 
         <Tabs value={tab} onValueChange={setTab}>

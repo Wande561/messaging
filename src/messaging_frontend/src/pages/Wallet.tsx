@@ -699,10 +699,6 @@ function Wallet() {
           </div>
         )}
 
-        <footer className="dash-footer">
-          <span>Engage / Wallet</span>
-          <span>Your money, your business</span>
-        </footer>
       </main>
     </div>
   );

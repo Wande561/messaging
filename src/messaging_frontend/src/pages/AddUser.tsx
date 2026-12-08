@@ -16,7 +16,6 @@ import {
   Users,
 } from "lucide-react";
 import { useAuth } from "@/context/AppContext";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { createConversation, mediaUrl } from "@/lib/api";
 import type { UserSearchPage, UserSuggestion } from "@/lib/api";
 
@@ -158,7 +157,6 @@ export function AddUserPage({ onBack }: AddUserPageProps) {
             <h1 className="text-xl font-semibold text-blue-900">Discover people</h1>
             <p className="text-sm text-blue-600">Find people by username or display name</p>
           </div>
-          <div className="ml-auto"><ThemeToggle /></div>
         </div>
       </div>
 

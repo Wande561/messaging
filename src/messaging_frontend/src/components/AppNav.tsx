@@ -9,7 +9,6 @@ import {
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { EngageMark } from "@/components/EngageMark";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { useAuth } from "@/context/AppContext";
 import { mediaUrl } from "@/lib/api";
 
@@ -55,7 +54,6 @@ export function AppNav() {
         </nav>
 
         <div className="engage-nav-actions">
-          <ThemeToggle />
           <Link to="/settings" className="engage-nav-user" aria-label="Open settings">
             <Avatar className="engage-avatar h-9 w-9">
               <AvatarImage src={mediaUrl(currentUser?.avatar_url)} alt={currentUser?.display_name ?? "You"} />
