@@ -39,7 +39,7 @@ export default function VerifyEmail() {
       <p role={failed ? "alert" : "status"} className={`authx-subtitle ${failed ? "!text-red-300" : ""}`}>
         {message}
       </p>
-      <Link className="authx-link" to="/">← Return to sign in</Link>
+      <Link className="authx-link" to="/">← Return to log in</Link>
     </AuthShell>
   );
 }

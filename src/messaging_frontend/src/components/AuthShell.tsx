@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { LogIn } from "lucide-react";
 import { EngageMark } from "./EngageMark";
 import { ThemeToggle } from "./ThemeToggle";
 import { useTheme } from "../context/ThemeContext";
@@ -19,7 +20,10 @@ export function AuthShell({ children }: { children: ReactNode }) {
           <span className="authx-brand-mark"><EngageMark /></span>
           Engage
         </Link>
-        <ThemeToggle />
+        <div className="authx-top-actions">
+          <Link to="/" className="authx-login"><LogIn className="h-3.5 w-3.5" /> Log in</Link>
+          <ThemeToggle />
+        </div>
       </header>
       <div className="authx-simple">
         <section className="authx-card authx-simple-card">{children}</section>

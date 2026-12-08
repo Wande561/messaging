@@ -253,7 +253,7 @@ function Login() {
         <section className="authx-card">
           <p className="authx-eyebrow">{mode === "login" ? "Welcome back" : "Get started"}</p>
           <h2 className="authx-title">
-            {mode === "login" ? "Sign in to Engage" : "Create your account"}
+            {mode === "login" ? "Log in to Engage" : "Create your account"}
           </h2>
           <p className="authx-subtitle">
             {mode === "login"
@@ -339,8 +339,8 @@ function Login() {
             <button type="submit" disabled={busy} className="authx-submit">
               <span>
                 {busy
-                  ? mode === "register" ? "Creating account…" : "Signing in…"
-                  : mode === "register" ? "Create account" : "Sign in"}
+                  ? mode === "register" ? "Creating account…" : "Logging in…"
+                  : mode === "register" ? "Create account" : "Log in"}
               </span>
               <span className="authx-submit-arrow">
                 {busy ? <span className="authx-spinner" /> : <ArrowRight className="h-4 w-4" />}
@@ -369,7 +369,7 @@ function Login() {
           <p className="authx-switch">
             {mode === "login" ? "New to Engage? " : "Already have an account? "}
             <button type="button" onClick={() => switchMode(mode === "login" ? "register" : "login")}>
-              {mode === "login" ? "Create an account" : "Sign in"}
+              {mode === "login" ? "Create an account" : "Log in"}
             </button>
           </p>
 

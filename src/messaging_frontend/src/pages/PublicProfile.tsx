@@ -7,6 +7,7 @@ import {
   CalendarDays,
   Check,
   Copy,
+  LogIn,
   MessageCircle,
   Pencil,
   ShieldCheck,
@@ -37,6 +38,17 @@ function joinedLabel(value: string) {
     month: "long",
     day: "numeric",
   });
+}
+
+function LayoutDashboardIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <rect x="3" y="3" width="7" height="7" rx="1" />
+      <rect x="14" y="3" width="7" height="7" rx="1" />
+      <rect x="3" y="14" width="7" height="7" rx="1" />
+      <rect x="14" y="14" width="7" height="7" rx="1" />
+    </svg>
+  );
 }
 
 function PublicProfile() {
@@ -178,6 +190,11 @@ function PublicProfile() {
             <h1 className="pp-page-title">Member profile</h1>
           </div>
           <div className="pp-top-actions">
+            {currentUser ? (
+              <Link to="/dashboard" className="pp-login"><LayoutDashboardIcon /> Open Engage</Link>
+            ) : (
+              <Link to="/" className="pp-login"><LogIn className="h-3.5 w-3.5" /> Log in</Link>
+            )}
             <ThemeToggle />
           </div>
         </header>

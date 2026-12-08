@@ -3323,3 +3323,27 @@ body :is(h1,h2,h3,h4) { font-family: Inter, "Helvetica Neue", Arial, ui-sans-ser
   .settings-profile-panel form > button { width: 100%; }
   .people-guide-step { min-height: 62px; }
 }
+
+/* Explicit log-in actions on public/auth pages */
+.authx-top-actions,
+.pp-top-actions { display: flex; align-items: center; gap: 9px; }
+.authx-login,
+.pp-login {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 12px;
+  border: 1px solid var(--x-line, var(--app-line));
+  border-radius: 9999px;
+  background: var(--x-card, var(--app-panel));
+  color: var(--x-text, var(--app-text));
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+  transition: border-color 160ms ease, color 160ms ease, background 160ms ease;
+}
+.authx-login:hover,
+.pp-login:hover { border-color: var(--x-accent, var(--app-accent)); color: var(--x-accent, var(--app-accent)); }
+.authx-light .authx-login { background: rgba(255,255,255,.65); border-color: rgba(12,28,66,.12); color: #101b30; }
+.authx-light .authx-login:hover { border-color: #2563eb; color: #2563eb; }
