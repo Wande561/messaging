@@ -3936,7 +3936,7 @@ body :is(h1,h2,h3,h4) { font-family: Inter, "Helvetica Neue", Arial, ui-sans-ser
 .landing-testimonials-head p > span { width: 6px; height: 6px; border-radius: 50%; background: #ffffff; }
 .landing-money-rule { height: 1px; margin-top: 18px; background: rgba(255, 255, 255, 0.18); }
 .landing-money-intro h2 { margin: 32px 0 0; color: #f2f3f0; font-size: clamp(44px, 5vw, 76px); font-weight: 350; letter-spacing: -0.065em; line-height: 0.98; }
-.landing-money-intro h2 em { color: #b5c3b9; font-family: Georgia, "Times New Roman", serif; font-style: italic; font-weight: 400; }
+.landing-money-intro h2 em { color: #f2f3f0; font-family: Georgia, "Times New Roman", serif; font-style: italic; font-weight: 400; }
 .landing-money-lede { max-width: 540px; margin: 22px 0 0; color: #b0b4b0; font-size: clamp(15px, 1.3vw, 18px); line-height: 1.7; }
 .landing-money-intro .landing-text-link { margin-top: 26px; color: #d7e4d9; }
 .landing-testimonials { padding-top: 26px; }
