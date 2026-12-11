@@ -22,6 +22,7 @@ export function NearbyPlaces({ limit = 18 }: { limit?: number }) {
   const [message, setMessage] = useState("");
   const request = useRef(0);
   const started = useRef(false);
+  const placesRef = useRef<Place[]>([]);
 
   async function loadPlaces(lat: number, lon: number, area: string) {
     const current = ++request.current;
@@ -40,6 +41,7 @@ export function NearbyPlaces({ limit = 18 }: { limit?: number }) {
         return distance <= 10 ? [{ id: page.pageid, name: page.title, lat: coord.lat, lon: coord.lon, distance, image: page.thumbnail.source, description: page.description }] : [];
       }).sort((a, b) => a.distance - b.distance).slice(0, limit);
       if (current !== request.current) return;
+      placesRef.current = found;
       setPlaces(found); setState("ready");
     } catch {
       if (current !== request.current) return;
@@ -54,10 +56,20 @@ export function NearbyPlaces({ limit = 18 }: { limit?: number }) {
     navigator.geolocation.getCurrentPosition(({ coords }) => {
       if (current === request.current) void loadPlaces(coords.latitude, coords.longitude, "near you");
     }, () => {
-      if (current === request.current) { setMessage("Location isn’t available. Choose an area to see recommendations near its centre."); setState("choose"); }
+      if (current === request.current) {
+        setMessage("Location is not available. Showing Cape Town instead. Choose an area to change it.");
+        setState(placesRef.current.length ? "ready" : "choose");
+      }
     }, { timeout: 10000, maximumAge: 300000, enableHighAccuracy: false });
   }
-  useEffect(() => { if (!started.current) { started.current = true; useLocation(); } }, []);
+  useEffect(() => {
+    if (!started.current) {
+      started.current = true;
+      // Load a default area straight away so pictures show without waiting
+      // on a location permission prompt. "Use my location" refines it.
+      void loadPlaces(-33.9249, 18.4241, "Cape Town");
+    }
+  }, []);
 
   return <section className="nearby">
     <div className="nearby-intro"><h2>Places {label}</h2><p>Restaurants, entertainment and attractions within 10 km.</p></div>
