@@ -1,69 +1,58 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import {
-  ArrowDownLeft,
   ArrowRight,
-  ArrowUpRight,
+  BellRing,
   CalendarDays,
   Check,
-  CircleDollarSign,
   CreditCard,
   Landmark,
-  PiggyBank,
   Plus,
   Receipt,
   Repeat,
   ShieldCheck,
   Target,
   Trash2,
-  TrendingDown,
-  TrendingUp,
   WalletCards,
 } from "lucide-react";
 import { AppNav } from "@/components/AppNav";
 import {
-  contributeToGoal,
   createWalletBill,
-  createWalletGoal,
   createWalletSubscription,
-  createWalletTransaction,
   deleteWalletBill,
   deleteWalletBudget,
-  deleteWalletGoal,
   deleteWalletSubscription,
-  deleteWalletTransaction,
   getWalletSummary,
-  getWalletTransactions,
   saveWalletBudget,
   updateWalletBill,
   updateWalletSubscription,
 } from "@/lib/api";
-import type {
-  WalletBill,
-  WalletGoal,
-  WalletSummary,
-  WalletTransaction,
-} from "@/lib/api";
+import type { WalletBill, WalletSummary } from "@/lib/api";
 import {
   WALLET_CATEGORIES,
   dueLabel,
-  formatDate,
   formatShortDate,
   formatZAR,
   parseZAR,
   percent,
 } from "@/lib/engage";
 
-type Tab = "overview" | "expenses" | "budgets" | "goals" | "subscriptions" | "bills";
+type Tab = "overview" | "budgets" | "bills" | "subscriptions";
 
 const TABS: Array<{ id: Tab; label: string; icon: typeof WalletCards }> = [
-  { id: "overview", label: "Overview", icon: WalletCards },
-  { id: "expenses", label: "Expenses", icon: Receipt },
-  { id: "budgets", label: "Budgets", icon: TrendingDown },
-  { id: "goals", label: "Goals", icon: Target },
-  { id: "subscriptions", label: "Subscriptions", icon: Repeat },
+  { id: "overview", label: "Reminders", icon: BellRing },
+  { id: "budgets", label: "Budget", icon: WalletCards },
   { id: "bills", label: "Bills", icon: CalendarDays },
+  { id: "subscriptions", label: "Subscriptions", icon: Repeat },
 ];
+
+type Reminder = {
+  kind: "bill" | "subscription";
+  id: string;
+  name: string;
+  amount_cents: number;
+  date: string;
+  bill?: WalletBill;
+};
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -88,82 +77,50 @@ function EmptyState({ icon: Icon, title, copy, action }: { icon: typeof WalletCa
   );
 }
 
-function Progress({ value, tone = "sage" }: { value: number; tone?: "sage" | "clay" }) {
-  return (
-    <div className={`wallet-progress is-${tone}`}>
-      <span style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
-    </div>
-  );
+function remindersFor(summary: WalletSummary): Reminder[] {
+  const reminders: Reminder[] = [];
+  for (const bill of summary.bills) {
+    if (!bill.paid) {
+      reminders.push({
+        kind: "bill",
+        id: bill.id,
+        name: bill.name,
+        amount_cents: bill.amount_cents,
+        date: bill.due_on,
+        bill,
+      });
+    }
+  }
+  for (const subscription of summary.subscriptions) {
+    if (subscription.active && subscription.next_charge_on) {
+      reminders.push({
+        kind: "subscription",
+        id: subscription.id,
+        name: subscription.name,
+        amount_cents: subscription.amount_cents,
+        date: subscription.next_charge_on,
+      });
+    }
+  }
+  return reminders.sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
 }
 
-function GoalCard({ goal, onContribute, onDelete, busy }: { goal: WalletGoal; onContribute: (amount: number) => Promise<void>; onDelete: () => Promise<void>; busy: boolean }) {
-  const [amount, setAmount] = useState("");
-  const pct = percent(goal.saved_cents, goal.target_cents);
-  return (
-    <article className="wallet-goal">
-      <div className="wallet-goal-top">
-        <span className="wallet-goal-icon"><PiggyBank className="h-4 w-4" /></span>
-        <div>
-          <h3>{goal.name}</h3>
-          <p>{goal.target_date ? `Target ${formatDate(goal.target_date)}` : "No deadline"}</p>
-        </div>
-        <button type="button" className="wallet-icon-button" onClick={() => void onDelete()} aria-label={`Delete ${goal.name}`}>
-          <Trash2 className="h-3.5 w-3.5" />
-        </button>
-      </div>
-      <div className="wallet-goal-amounts">
-        <strong>{formatZAR(goal.saved_cents)}</strong>
-        <span>of {formatZAR(goal.target_cents)}</span>
-        <em>{pct}%</em>
-      </div>
-      <Progress value={pct} />
-      {goal.saved_cents < goal.target_cents ? (
-        <form
-          className="wallet-contribute"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const cents = parseZAR(amount);
-            if (!cents) return;
-            void onContribute(cents).then(() => setAmount(""));
-          }}
-        >
-          <input
-            className="wallet-input"
-            value={amount}
-            onChange={(event) => setAmount(event.target.value)}
-            placeholder="Add to goal"
-            inputMode="decimal"
-            aria-label={`Add to ${goal.name}`}
-          />
-          <button type="submit" disabled={busy || !parseZAR(amount)}>Add</button>
-        </form>
-      ) : (
-        <p className="wallet-goal-complete"><Check className="h-3.5 w-3.5" /> Goal reached</p>
-      )}
-    </article>
-  );
+function committedThisMonth(summary: WalletSummary): number {
+  const bills = summary.bills
+    .filter((bill) => !bill.paid && bill.due_on.startsWith(summary.month))
+    .reduce((total, bill) => total + bill.amount_cents, 0);
+  return bills + summary.subscription_monthly_cents;
 }
 
 function Wallet() {
   const [summary, setSummary] = useState<WalletSummary | null>(null);
-  const [transactions, setTransactions] = useState<WalletTransaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<Tab>("overview");
 
-  const [txKind, setTxKind] = useState<"expense" | "income">("expense");
-  const [txAmount, setTxAmount] = useState("");
-  const [txCategory, setTxCategory] = useState("Food");
-  const [txDescription, setTxDescription] = useState("");
-  const [txDate, setTxDate] = useState(today());
-
   const [budgetCategory, setBudgetCategory] = useState("Food");
   const [budgetAmount, setBudgetAmount] = useState("");
-
-  const [goalName, setGoalName] = useState("");
-  const [goalTarget, setGoalTarget] = useState("");
-  const [goalDate, setGoalDate] = useState("");
 
   const [subName, setSubName] = useState("");
   const [subAmount, setSubAmount] = useState("");
@@ -176,12 +133,7 @@ function Wallet() {
   const [billRepeat, setBillRepeat] = useState<"once" | "monthly" | "yearly">("monthly");
 
   const refresh = async () => {
-    const [nextSummary, nextTransactions] = await Promise.all([
-      getWalletSummary(),
-      getWalletTransactions(),
-    ]);
-    setSummary(nextSummary);
-    setTransactions(nextTransactions);
+    setSummary(await getWalletSummary());
   };
 
   useEffect(() => {
@@ -212,23 +164,6 @@ function Wallet() {
     }
   };
 
-  const addTransaction = (event: FormEvent) => {
-    event.preventDefault();
-    const cents = parseZAR(txAmount);
-    if (!cents) return;
-    void run(async () => {
-      await createWalletTransaction({
-        kind: txKind,
-        amount_cents: cents,
-        category: txCategory,
-        description: txDescription.trim(),
-        occurred_on: txDate,
-      });
-      setTxAmount("");
-      setTxDescription("");
-    });
-  };
-
   const addBudget = (event: FormEvent) => {
     event.preventDefault();
     const cents = parseZAR(budgetAmount);
@@ -236,22 +171,6 @@ function Wallet() {
     void run(async () => {
       await saveWalletBudget({ category: budgetCategory, limit_cents: cents });
       setBudgetAmount("");
-    });
-  };
-
-  const addGoal = (event: FormEvent) => {
-    event.preventDefault();
-    const cents = parseZAR(goalTarget);
-    if (!cents || !goalName.trim()) return;
-    void run(async () => {
-      await createWalletGoal({
-        name: goalName.trim(),
-        target_cents: cents,
-        target_date: goalDate || null,
-      });
-      setGoalName("");
-      setGoalTarget("");
-      setGoalDate("");
     });
   };
 
@@ -288,32 +207,23 @@ function Wallet() {
     });
   };
 
-  const spending = useMemo(
-    () => [...(summary?.categories ?? [])].sort((a, b) => b.spent_cents - a.spent_cents),
-    [summary],
-  );
-  const maxSpend = spending.reduce((max, entry) => Math.max(max, entry.spent_cents), 0);
+  const reminders = useMemo(() => (summary ? remindersFor(summary) : []), [summary]);
+  const committed = summary ? committedThisMonth(summary) : 0;
+  const nextReminder = reminders[0];
+  const planned = summary?.budget_total_cents ?? 0;
+  const leftToPlan = planned - committed;
+  const committedPercent = planned ? percent(committed, planned) : 0;
+  const activeSubscriptions = summary?.subscriptions.filter((entry) => entry.active).length ?? 0;
 
   return (
     <div className="wallet-page">
       <AppNav />
       <main className="wallet-shell">
-        <header className="wallet-hero">
-          <div>
-            <p className="dash-eyebrow">Engage Wallet / {summary?.month_label ?? "This month"}</p>
-            <h1>Your money, <em>with a little more calm.</em></h1>
-            <p className="wallet-lede">
-              Budgets, spending, savings and the small recurring things — all in one private place.
-              This is a personal tracker, not a bank.
-            </p>
-          </div>
-          <div className="wallet-hero-actions">
-            <button type="button" className="dash-customise" onClick={() => setTab("expenses")}>
-              <Plus className="h-4 w-4" /> Add expense
-            </button>
-            <button type="button" className="dash-primary" onClick={() => setTab("bills")}>
-              <CalendarDays className="h-4 w-4" /> Add a bill
-            </button>
+        <header className="hub-page-heading">
+          <h1>Wallet</h1>
+          <div className="hub-page-actions">
+            <button type="button" className="dash-customise" onClick={() => setTab("budgets")}><Plus className="h-4 w-4" /> Set budget</button>
+            <button type="button" className="dash-primary" onClick={() => setTab("bills")}><CalendarDays className="h-4 w-4" /> Add a bill</button>
           </div>
         </header>
 
@@ -334,24 +244,26 @@ function Wallet() {
           <>
             <section className="wallet-stats">
               <div className="wallet-stat">
-                <span><TrendingDown className="h-3.5 w-3.5" /> Spent this month</span>
-                <strong>{formatZAR(summary.expense_cents)}</strong>
-                <small>{summary.month_label}</small>
+                <span><WalletCards className="h-3.5 w-3.5" /> Budget planned</span>
+                <strong>{formatZAR(planned)}</strong>
+                <small>{planned ? summary.month_label : "set a budget to begin"}</small>
               </div>
               <div className="wallet-stat">
-                <span><TrendingUp className="h-3.5 w-3.5" /> Income this month</span>
-                <strong>{formatZAR(summary.income_cents)}</strong>
-                <small>{transactions.filter((tx) => tx.kind === "income").length} income entries</small>
+                <span><Receipt className="h-3.5 w-3.5" /> Committed this month</span>
+                <strong>{formatZAR(committed)}</strong>
+                <small>bills and subscriptions due</small>
               </div>
               <div className="wallet-stat">
-                <span><WalletCards className="h-3.5 w-3.5" /> Left of budget</span>
-                <strong className={summary.budget_left_cents < 0 ? "is-negative" : ""}>{formatZAR(summary.budget_left_cents)}</strong>
-                <small>{summary.budget_total_cents ? `${percent(summary.expense_cents, summary.budget_total_cents)}% of ${formatZAR(summary.budget_total_cents)}` : "No budget yet"}</small>
+                <span><Target className="h-3.5 w-3.5" /> Left to plan</span>
+                <strong className={planned && leftToPlan < 0 ? "is-negative" : ""}>
+                  {planned ? formatZAR(leftToPlan) : "Not set"}
+                </strong>
+                <small>{planned ? "budget minus committed" : "add a budget in the tab below"}</small>
               </div>
               <div className="wallet-stat">
-                <span><PiggyBank className="h-3.5 w-3.5" /> Put away</span>
-                <strong>{formatZAR(summary.saved_cents)}</strong>
-                <small>{summary.goals.length} savings goals</small>
+                <span><CalendarDays className="h-3.5 w-3.5" /> Next due</span>
+                <strong>{nextReminder ? formatShortDate(nextReminder.date) : "Nothing due"}</strong>
+                <small>{nextReminder ? `${nextReminder.name} · ${formatZAR(nextReminder.amount_cents)}` : "register a bill to get reminders"}</small>
               </div>
             </section>
 
@@ -369,169 +281,73 @@ function Wallet() {
             </nav>
 
             {tab === "overview" && (
-              <div className="wallet-overview">
-                <section className="wallet-card wallet-spending">
+              <div className="wallet-two-col">
+                <section className="wallet-card">
                   <header className="wallet-card-head">
                     <div>
-                      <p className="dash-eyebrow">This month</p>
-                      <h2>Where it is going.</h2>
-                    </div>
-                    <span className="wallet-card-note">{summary.month_label}</span>
-                  </header>
-                  {spending.length === 0 ? (
-                    <EmptyState
-                      icon={Receipt}
-                      title="No spending yet"
-                      copy="Add your first expense and a clearer picture starts to form."
-                      action={<button type="button" className="wallet-text-button" onClick={() => setTab("expenses")}><Plus className="h-3.5 w-3.5" /> Add an expense</button>}
-                    />
-                  ) : (
-                    <div className="wallet-bars">
-                      {spending.slice(0, 7).map((entry) => (
-                        <div className="wallet-bar-row" key={entry.category}>
-                          <div className="wallet-bar-label">
-                            <span>{entry.category}</span>
-                            <strong>{formatZAR(entry.spent_cents)}</strong>
-                          </div>
-                          <div className="wallet-bar-track">
-                            <span style={{ width: `${maxSpend ? Math.max(4, Math.round((entry.spent_cents / maxSpend) * 100)) : 0}%` }} />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </section>
-
-                <section className="wallet-card wallet-recent">
-                  <header className="wallet-card-head">
-                    <div>
-                      <p className="dash-eyebrow">Recent</p>
-                      <h2>Money in, money out.</h2>
-                    </div>
-                    <button type="button" className="wallet-card-link" onClick={() => setTab("expenses")}>All expenses <ArrowRight className="h-3.5 w-3.5" /></button>
-                  </header>
-                  {summary.recent_transactions.length === 0 ? (
-                    <EmptyState icon={CircleDollarSign} title="Nothing logged yet" copy="Expenses and income will appear here." />
-                  ) : (
-                    <div className="wallet-tx-list">
-                      {summary.recent_transactions.map((tx) => (
-                        <div className="wallet-tx" key={tx.id}>
-                          <span className={`wallet-tx-icon ${tx.kind === "income" ? "is-income" : ""}`}>
-                            {tx.kind === "income" ? <ArrowDownLeft className="h-4 w-4" /> : <ArrowUpRight className="h-4 w-4" />}
-                          </span>
-                          <div>
-                            <p>{tx.description || tx.category}</p>
-                            <span>{tx.category} · {formatShortDate(tx.occurred_on)}</span>
-                          </div>
-                          <strong className={tx.kind === "income" ? "is-income" : ""}>
-                            {tx.kind === "income" ? "+" : "−"}{formatZAR(tx.amount_cents)}
-                          </strong>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </section>
-
-                <section className="wallet-card wallet-upcoming">
-                  <header className="wallet-card-head">
-                    <div>
-                      <p className="dash-eyebrow">Upcoming</p>
-                      <h2>Bills on the horizon.</h2>
+                      <h2>Coming up.</h2>
                     </div>
                     <button type="button" className="wallet-card-link" onClick={() => setTab("bills")}>Manage bills <ArrowRight className="h-3.5 w-3.5" /></button>
                   </header>
-                  {summary.upcoming_bills.length === 0 ? (
-                    <EmptyState icon={CalendarDays} title="No bills waiting" copy="Add recurring bills to see them here." />
+                  {reminders.length === 0 ? (
+                    <EmptyState
+                      icon={BellRing}
+                      title="Nothing due soon"
+                      copy="Register a bill or a subscription and its due date will show up here as a reminder."
+                      action={<button type="button" className="wallet-text-button" onClick={() => setTab("bills")}><Plus className="h-3.5 w-3.5" /> Register a bill</button>}
+                    />
                   ) : (
                     <div className="wallet-bill-list">
-                      {summary.upcoming_bills.slice(0, 4).map((bill) => (
-                        <div className="wallet-bill-row" key={bill.id}>
-                          <span className="wallet-bill-date"><strong>{formatShortDate(bill.due_on).split(" ")[0]}</strong><small>{formatShortDate(bill.due_on).split(" ")[1]}</small></span>
-                          <div><p>{bill.name}</p><span>{dueLabel(bill.due_on)} · {bill.repeat_rule}</span></div>
-                          <strong>{formatZAR(bill.amount_cents)}</strong>
-                          <button type="button" onClick={() => void run(() => updateWalletBill(bill.id, true))} disabled={busy} aria-label={`Mark ${bill.name} paid`}>
-                            <Check className="h-4 w-4" />
-                          </button>
+                      {reminders.slice(0, 6).map((reminder) => (
+                        <div className="wallet-bill-row" key={`${reminder.kind}-${reminder.id}`}>
+                          <span className="wallet-bill-date"><strong>{formatShortDate(reminder.date).split(" ")[0]}</strong><small>{formatShortDate(reminder.date).split(" ")[1]}</small></span>
+                          <div>
+                            <p>{reminder.name}</p>
+                            <span>{dueLabel(reminder.date)} · {reminder.kind === "bill" ? "Bill" : "Subscription"}</span>
+                          </div>
+                          <strong>{formatZAR(reminder.amount_cents)}</strong>
+                          {reminder.kind === "bill" && reminder.bill && (
+                            <button type="button" onClick={() => void run(() => updateWalletBill(reminder.bill!.id, true))} disabled={busy} aria-label={`Mark ${reminder.name} paid`}>
+                              <Check className="h-4 w-4" />
+                            </button>
+                          )}
                         </div>
                       ))}
                     </div>
                   )}
                 </section>
-
-                <section className="wallet-card wallet-goals-mini">
-                  <header className="wallet-card-head">
-                    <div>
-                      <p className="dash-eyebrow">Your progress</p>
-                      <h2>Savings, slowly.</h2>
-                    </div>
-                    <button type="button" className="wallet-card-link" onClick={() => setTab("goals")}>All goals <ArrowRight className="h-3.5 w-3.5" /></button>
-                  </header>
-                  {summary.goals.length === 0 ? (
-                    <EmptyState icon={Target} title="No goals yet" copy="Give your savings a direction." action={<button type="button" className="wallet-text-button" onClick={() => setTab("goals")}><Plus className="h-3.5 w-3.5" /> Start a goal</button>} />
-                  ) : (
-                    <div className="wallet-mini-goals">
-                      {summary.goals.slice(0, 2).map((goal) => (
-                        <button type="button" key={goal.id} className="wallet-mini-goal" onClick={() => setTab("goals")}>
-                          <span><PiggyBank className="h-4 w-4" /></span>
-                          <div><strong>{goal.name}</strong><small>{formatZAR(goal.saved_cents)} of {formatZAR(goal.target_cents)}</small></div>
-                          <em>{percent(goal.saved_cents, goal.target_cents)}%</em>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  <div className="wallet-sub-note">
-                    <Repeat className="h-4 w-4" />
-                    <span><strong>{formatZAR(summary.subscription_monthly_cents)}</strong> a month in subscriptions</span>
-                  </div>
-                </section>
-              </div>
-            )}
-
-            {tab === "expenses" && (
-              <div className="wallet-panel">
-                <form className="wallet-form" onSubmit={addTransaction}>
-                  <div className="wallet-form-head">
-                    <div><p className="dash-eyebrow">Add an entry</p><h2>Money in, money out.</h2></div>
-                    <div className="wallet-kind-toggle">
-                      <button type="button" className={txKind === "expense" ? "is-active" : ""} onClick={() => setTxKind("expense")}>Expense</button>
-                      <button type="button" className={txKind === "income" ? "is-active" : ""} onClick={() => setTxKind("income")}>Income</button>
-                    </div>
-                  </div>
-                  <div className="wallet-form-grid">
-                    <Field label="Amount"><input className="wallet-input" value={txAmount} onChange={(e) => setTxAmount(e.target.value)} placeholder="R 0" inputMode="decimal" required /></Field>
-                    <Field label="Category">
-                      <select className="wallet-input" value={txCategory} onChange={(e) => setTxCategory(e.target.value)}>
-                        {WALLET_CATEGORIES.map((category) => <option key={category}>{category}</option>)}
-                      </select>
-                    </Field>
-                    <Field label="Date"><input className="wallet-input" type="date" value={txDate} onChange={(e) => setTxDate(e.target.value)} required /></Field>
-                    <Field label="Note"><input className="wallet-input" value={txDescription} onChange={(e) => setTxDescription(e.target.value)} placeholder="What was it for?" maxLength={160} /></Field>
-                  </div>
-                  <button type="submit" className="wallet-submit" disabled={busy || !parseZAR(txAmount)}>
-                    <Plus className="h-4 w-4" /> {busy ? "Saving…" : "Add entry"}
-                  </button>
-                </form>
 
                 <section className="wallet-card">
                   <header className="wallet-card-head">
-                    <div><p className="dash-eyebrow">History</p><h2>Every entry.</h2></div>
-                    <span className="wallet-card-note">{transactions.length} total</span>
-                  </header>
-                  {transactions.length === 0 ? (
-                    <EmptyState icon={Receipt} title="No entries yet" copy="The first one is the hardest." />
-                  ) : (
-                    <div className="wallet-tx-table">
-                      {transactions.map((tx) => (
-                        <div className="wallet-tx" key={tx.id}>
-                          <span className={`wallet-tx-icon ${tx.kind === "income" ? "is-income" : ""}`}>
-                            {tx.kind === "income" ? <ArrowDownLeft className="h-4 w-4" /> : <ArrowUpRight className="h-4 w-4" />}
-                          </span>
-                          <div><p>{tx.description || tx.category}</p><span>{tx.category} · {formatDate(tx.occurred_on)}</span></div>
-                          <strong className={tx.kind === "income" ? "is-income" : ""}>{tx.kind === "income" ? "+" : "−"}{formatZAR(tx.amount_cents)}</strong>
-                          <button type="button" className="wallet-icon-button" onClick={() => void run(() => deleteWalletTransaction(tx.id))} aria-label="Delete entry"><Trash2 className="h-3.5 w-3.5" /></button>
-                        </div>
-                      ))}
+                    <div>
+                      <h2>{summary.month_label}.</h2>
                     </div>
+                    <button type="button" className="wallet-card-link" onClick={() => setTab("budgets")}>Edit budget <ArrowRight className="h-3.5 w-3.5" /></button>
+                  </header>
+                  {planned === 0 && summary.bills.length === 0 && activeSubscriptions === 0 ? (
+                    <EmptyState
+                      icon={WalletCards}
+                      title="No plan yet"
+                      copy="Set a monthly budget, then register the bills and subscriptions it has to cover."
+                      action={<button type="button" className="wallet-text-button" onClick={() => setTab("budgets")}><Plus className="h-3.5 w-3.5" /> Set a budget</button>}
+                    />
+                  ) : (
+                    <>
+                      <div className="wallet-plan-rows">
+                        <div><span>Budget planned</span><strong>{formatZAR(planned)}</strong></div>
+                        <div><span>Committed this month</span><strong>{formatZAR(committed)}</strong></div>
+                        <div><span>Left to plan</span><strong className={planned && leftToPlan < 0 ? "is-negative" : ""}>{planned ? formatZAR(leftToPlan) : "Not set"}</strong></div>
+                        <div><span>Subscriptions per month</span><strong>{formatZAR(summary.subscription_monthly_cents)}</strong></div>
+                      </div>
+                      {planned > 0 && (
+                        <div className="wallet-plan-track-wrap">
+                          <div className="wallet-progress is-sage">
+                            <span style={{ width: `${Math.min(100, committedPercent)}%` }} />
+                          </div>
+                          <small>{committedPercent}% of your budget is committed</small>
+                        </div>
+                      )}
+                    </>
                   )}
                 </section>
               </div>
@@ -540,78 +356,43 @@ function Wallet() {
             {tab === "budgets" && (
               <div className="wallet-two-col">
                 <form className="wallet-form" onSubmit={addBudget}>
-                  <div className="wallet-form-head"><div><p className="dash-eyebrow">Set a limit</p><h2>A monthly plan.</h2></div></div>
+                  <div className="wallet-form-head"><div><h2>Set a budget.</h2></div></div>
                   <div className="wallet-form-grid is-single">
                     <Field label="Category">
                       <select className="wallet-input" value={budgetCategory} onChange={(e) => setBudgetCategory(e.target.value)}>
                         {WALLET_CATEGORIES.map((category) => <option key={category}>{category}</option>)}
                       </select>
                     </Field>
-                    <Field label="Monthly limit"><input className="wallet-input" value={budgetAmount} onChange={(e) => setBudgetAmount(e.target.value)} placeholder="R 0" inputMode="decimal" required /></Field>
+                    <Field label="Planned amount"><input className="wallet-input" value={budgetAmount} onChange={(e) => setBudgetAmount(e.target.value)} placeholder="R 0" inputMode="decimal" required /></Field>
                   </div>
                   <button type="submit" className="wallet-submit" disabled={busy || !parseZAR(budgetAmount)}><Plus className="h-4 w-4" /> Save budget</button>
-                  <p className="wallet-form-note"><ShieldCheck className="h-3.5 w-3.5" /> Budgets are personal and only visible to you.</p>
+                  <p className="wallet-form-note"><ShieldCheck className="h-3.5 w-3.5" /> Budgets are planned amounts. Bills and subscriptions you register count as committed against them.</p>
                 </form>
                 <section className="wallet-card">
-                  <header className="wallet-card-head"><div><p className="dash-eyebrow">Your limits</p><h2>This month.</h2></div><span className="wallet-card-note">{summary.budgets.length} categories</span></header>
+                  <header className="wallet-card-head"><div><h2>Planned for {summary.month_label}.</h2></div><span className="wallet-card-note">{formatZAR(planned)} total</span></header>
                   {summary.budgets.length === 0 ? (
-                    <EmptyState icon={TrendingDown} title="No budgets yet" copy="Pick one category and give it a gentle ceiling." />
+                    <EmptyState icon={WalletCards} title="No budget yet" copy="Pick a category and plan what it gets this month." />
                   ) : (
                     <div className="wallet-budget-list">
-                      {summary.budgets.map((budget) => {
-                        const spent = summary.categories.find((entry) => entry.category === budget.category)?.spent_cents ?? 0;
-                        const pct = percent(spent, budget.limit_cents);
-                        return (
-                          <div className="wallet-budget-row" key={budget.id}>
-                            <div className="wallet-budget-top">
-                              <strong>{budget.category}</strong>
-                              <span>{formatZAR(spent)} of {formatZAR(budget.limit_cents)}</span>
-                              <button type="button" className="wallet-icon-button" onClick={() => void run(() => deleteWalletBudget(budget.id))} aria-label={`Delete ${budget.category} budget`}><Trash2 className="h-3.5 w-3.5" /></button>
-                            </div>
-                            <Progress value={pct} tone={pct >= 90 ? "clay" : "sage"} />
-                            <small>{pct}% used · {formatZAR(Math.max(0, budget.limit_cents - spent))} left</small>
+                      {summary.budgets.map((budget) => (
+                        <div className="wallet-budget-row" key={budget.id}>
+                          <div className="wallet-budget-top">
+                            <strong>{budget.category}</strong>
+                            <span>{formatZAR(budget.limit_cents)} planned</span>
+                            <button type="button" className="wallet-icon-button" onClick={() => void run(() => deleteWalletBudget(budget.id))} aria-label={`Delete ${budget.category} budget`}><Trash2 className="h-3.5 w-3.5" /></button>
                           </div>
-                        );
-                      })}
+                        </div>
+                      ))}
                     </div>
                   )}
                 </section>
               </div>
             )}
 
-            {tab === "goals" && (
-              <div className="wallet-goals-layout">
-                <form className="wallet-form" onSubmit={addGoal}>
-                  <div className="wallet-form-head"><div><p className="dash-eyebrow">A direction</p><h2>Start a goal.</h2></div></div>
-                  <div className="wallet-form-grid is-single">
-                    <Field label="What are you saving for?"><input className="wallet-input" value={goalName} onChange={(e) => setGoalName(e.target.value)} placeholder="A trip to the coast" maxLength={80} required /></Field>
-                    <Field label="Target amount"><input className="wallet-input" value={goalTarget} onChange={(e) => setGoalTarget(e.target.value)} placeholder="R 0" inputMode="decimal" required /></Field>
-                    <Field label="Target date" hint="Optional"><input className="wallet-input" type="date" value={goalDate} onChange={(e) => setGoalDate(e.target.value)} /></Field>
-                  </div>
-                  <button type="submit" className="wallet-submit" disabled={busy || !parseZAR(goalTarget) || !goalName.trim()}><Plus className="h-4 w-4" /> Create goal</button>
-                </form>
-                <div className="wallet-goal-grid">
-                  {summary.goals.length === 0 ? (
-                    <EmptyState icon={Target} title="No goals yet" copy="Small, regular amounts add up faster than you think." />
-                  ) : (
-                    summary.goals.map((goal) => (
-                      <GoalCard
-                        key={goal.id}
-                        goal={goal}
-                        busy={busy}
-                        onContribute={async (amount) => { await run(() => contributeToGoal(goal.id, amount)); }}
-                        onDelete={async () => { await run(() => deleteWalletGoal(goal.id)); }}
-                      />
-                    ))
-                  )}
-                </div>
-              </div>
-            )}
-
             {tab === "subscriptions" && (
               <div className="wallet-two-col">
                 <form className="wallet-form" onSubmit={addSubscription}>
-                  <div className="wallet-form-head"><div><p className="dash-eyebrow">The small drains</p><h2>Track subscriptions.</h2></div></div>
+                  <div className="wallet-form-head"><div><h2>Track subscriptions.</h2></div></div>
                   <div className="wallet-form-grid is-single">
                     <Field label="Name"><input className="wallet-input" value={subName} onChange={(e) => setSubName(e.target.value)} placeholder="Music, internet, gym…" maxLength={80} required /></Field>
                     <Field label="Amount"><input className="wallet-input" value={subAmount} onChange={(e) => setSubAmount(e.target.value)} placeholder="R 0" inputMode="decimal" required /></Field>
@@ -621,14 +402,14 @@ function Wallet() {
                         <option value="yearly">Yearly</option>
                       </select>
                     </Field>
-                    <Field label="Next charge" hint="Optional"><input className="wallet-input" type="date" value={subNext} onChange={(e) => setSubNext(e.target.value)} /></Field>
+                    <Field label="Next charge" hint="We will remind you before this date"><input className="wallet-input" type="date" value={subNext} onChange={(e) => setSubNext(e.target.value)} /></Field>
                   </div>
                   <button type="submit" className="wallet-submit" disabled={busy || !parseZAR(subAmount) || !subName.trim()}><Plus className="h-4 w-4" /> Add subscription</button>
                 </form>
                 <section className="wallet-card">
-                  <header className="wallet-card-head"><div><p className="dash-eyebrow">Recurring</p><h2>What keeps leaving.</h2></div><span className="wallet-card-note">{formatZAR(summary.subscription_monthly_cents)}/mo</span></header>
+                  <header className="wallet-card-head"><div><h2>What keeps leaving.</h2></div><span className="wallet-card-note">{formatZAR(summary.subscription_monthly_cents)}/mo</span></header>
                   {summary.subscriptions.length === 0 ? (
-                    <EmptyState icon={Repeat} title="Nothing recurring yet" copy="Add the things that quietly leave every month." />
+                    <EmptyState icon={Repeat} title="Nothing recurring yet" copy="Register the things that quietly leave every month and we will remind you before the next charge." />
                   ) : (
                     <div className="wallet-sub-list">
                       {summary.subscriptions.map((sub) => (
@@ -651,11 +432,11 @@ function Wallet() {
             {tab === "bills" && (
               <div className="wallet-two-col">
                 <form className="wallet-form" onSubmit={addBill}>
-                  <div className="wallet-form-head"><div><p className="dash-eyebrow">Reminders</p><h2>What is coming.</h2></div></div>
+                  <div className="wallet-form-head"><div><h2>We will remind you.</h2></div></div>
                   <div className="wallet-form-grid is-single">
                     <Field label="Name"><input className="wallet-input" value={billName} onChange={(e) => setBillName(e.target.value)} placeholder="Electricity, rent, internet…" maxLength={80} required /></Field>
                     <Field label="Amount"><input className="wallet-input" value={billAmount} onChange={(e) => setBillAmount(e.target.value)} placeholder="R 0" inputMode="decimal" required /></Field>
-                    <Field label="Due date"><input className="wallet-input" type="date" value={billDue} onChange={(e) => setBillDue(e.target.value)} required /></Field>
+                    <Field label="Due date" hint="It will appear in your reminders before this date"><input className="wallet-input" type="date" value={billDue} onChange={(e) => setBillDue(e.target.value)} required /></Field>
                     <Field label="Repeats">
                       <select className="wallet-input" value={billRepeat} onChange={(e) => setBillRepeat(e.target.value as "once" | "monthly" | "yearly")}>
                         <option value="once">Once</option>
@@ -664,12 +445,12 @@ function Wallet() {
                       </select>
                     </Field>
                   </div>
-                  <button type="submit" className="wallet-submit" disabled={busy || !parseZAR(billAmount) || !billName.trim()}><Plus className="h-4 w-4" /> Add reminder</button>
+                  <button type="submit" className="wallet-submit" disabled={busy || !parseZAR(billAmount) || !billName.trim()}><Plus className="h-4 w-4" /> Register bill</button>
                 </form>
                 <section className="wallet-card">
-                  <header className="wallet-card-head"><div><p className="dash-eyebrow">All bills</p><h2>Nothing slipping through.</h2></div><span className="wallet-card-note">{summary.upcoming_bills.length} upcoming</span></header>
+                  <header className="wallet-card-head"><div><h2>Nothing slipping through.</h2></div><span className="wallet-card-note">{summary.upcoming_bills.length} upcoming</span></header>
                   {summary.bills.length === 0 ? (
-                    <EmptyState icon={CalendarDays} title="No bills yet" copy="Add rent, electricity or anything with a due date." />
+                    <EmptyState icon={CalendarDays} title="No bills registered yet" copy="Add rent, electricity or anything with a due date. It will show up in your reminders." />
                   ) : (
                     <div className="wallet-bill-management">
                       {summary.bills.map((bill) => (
@@ -689,7 +470,7 @@ function Wallet() {
               </div>
             )}
 
-            <p className="wallet-disclaimer"><ShieldCheck className="h-3.5 w-3.5" /> Engage Wallet is a personal budgeting tool. It does not connect to your bank or move money.</p>
+            <p className="wallet-disclaimer"><ShieldCheck className="h-3.5 w-3.5" /> Engage reminds you here and on your dashboard. It does not connect to your bank or move money.</p>
           </>
         ) : (
           <div className="wallet-error">

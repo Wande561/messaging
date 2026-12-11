@@ -10,11 +10,10 @@ from app.db.session import get_db
 from app.models import SavedItem, User
 from app.schemas.engage import (
     DiscoveryListResponse,
-    OpportunityListResponse,
     SavedItemRequest,
     SavedItemResponse,
 )
-from app.services.engage import discovery_list, opportunity_list, saved_ids
+from app.services.engage import discovery_list, saved_ids
 
 router = APIRouter(tags=["discover"], dependencies=[Depends(require_same_origin)])
 
@@ -39,19 +38,6 @@ def get_discovery(
     )
 
 
-@router.get("/api/opportunities", response_model=OpportunityListResponse)
-def get_opportunities(
-    type: str | None = Query(default=None, max_length=30),
-    q: str = Query(default="", max_length=120),
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
-) -> OpportunityListResponse:
-    return OpportunityListResponse(
-        items=opportunity_list(db, user.id, type=type, query=q),
-        saved_ids=sorted(saved_ids(db, user.id, "opportunity")),
-    )
-
-
 @router.post("/api/saved-items", response_model=SavedItemResponse)
 def save_item(
     payload: SavedItemRequest,
@@ -59,8 +45,6 @@ def save_item(
     user: User = Depends(get_current_user),
 ) -> SavedItemResponse:
     valid_ids = {item["id"] for item in content.DISCOVERY_ITEMS}
-    if payload.kind == "opportunity":
-        valid_ids = {item["id"] for item in content.OPPORTUNITIES}
     if payload.item_id not in valid_ids:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Item not found")
 
@@ -84,7 +68,7 @@ def unsave_item(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> SavedItemResponse:
-    if kind not in {"discovery", "opportunity"}:
+    if kind != "discovery":
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Item not found")
     existing = db.scalar(
         select(SavedItem).where(

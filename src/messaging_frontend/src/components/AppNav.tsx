@@ -1,19 +1,20 @@
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import {
+  CirclePlus,
   Compass,
   LayoutDashboard,
-  LogOut,
   MessageCircle,
-  Settings2,
+  Users,
   WalletCards,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { EngageMark } from "@/components/EngageMark";
 import { useAuth } from "@/context/AppContext";
 import { mediaUrl } from "@/lib/api";
 
 const NAV_ITEMS = [
   { to: "/dashboard", label: "Home", icon: LayoutDashboard },
+  { to: "/crews", label: "Crews", icon: Users },
+  { to: "/status", label: "Status", icon: CirclePlus },
   { to: "/chat", label: "Messages", icon: MessageCircle },
   { to: "/discover", label: "Discover", icon: Compass },
   { to: "/wallet", label: "Wallet", icon: WalletCards },
@@ -29,17 +30,11 @@ function initials(name: string) {
 }
 
 export function AppNav() {
-  const { currentUser, logout } = useAuth();
-  const navigate = useNavigate();
+  const { currentUser } = useAuth();
 
   return (
     <header className="engage-nav">
       <div className="engage-nav-inner">
-        <Link to="/dashboard" className="engage-nav-brand" aria-label="Engage dashboard">
-          <span className="engage-nav-mark"><EngageMark /></span>
-          <span>Engage</span>
-        </Link>
-
         <nav className="engage-nav-links" aria-label="Main navigation">
           {NAV_ITEMS.map((item) => (
             <NavLink
@@ -53,25 +48,12 @@ export function AppNav() {
           ))}
         </nav>
 
-        <div className="engage-nav-actions">
-          <Link to="/settings" className="engage-nav-user" aria-label="Open settings">
-            <Avatar className="engage-avatar h-9 w-9">
-              <AvatarImage src={mediaUrl(currentUser?.avatar_url)} alt={currentUser?.display_name ?? "You"} />
-              <AvatarFallback>{initials(currentUser?.display_name ?? currentUser?.username ?? "E")}</AvatarFallback>
-            </Avatar>
-            <Settings2 className="hidden h-3.5 w-3.5 sm:block" />
-          </Link>
-          <button
-            type="button"
-            className="engage-nav-logout"
-            onClick={() => void logout().finally(() => navigate("/", { replace: true }))}
-            aria-label="Log out"
-            title="Log out"
-          >
-            <LogOut className="h-4 w-4" />
-            <span className="hidden sm:inline">Log out</span>
-          </button>
-        </div>
+        <Link to="/settings" className="engage-nav-user" aria-label="Open settings">
+          <Avatar className="engage-avatar h-9 w-9">
+            <AvatarImage src={mediaUrl(currentUser?.avatar_url)} alt={currentUser?.display_name ?? "You"} />
+            <AvatarFallback>{initials(currentUser?.display_name ?? currentUser?.username ?? "E")}</AvatarFallback>
+          </Avatar>
+        </Link>
       </div>
     </header>
   );

@@ -4,6 +4,7 @@ import secrets
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
+from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -208,6 +209,50 @@ def login(
         db.commit()
     _issue_session(db, user, response, settings)
     return user
+
+
+@router.get("/dev-login")
+def dev_login(
+    token: str = "",
+    next: str = "/dashboard",
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> RedirectResponse:
+    """One-click local login. Disabled unless explicitly configured outside production."""
+    if (
+        settings.environment.casefold() in {"production", "prod"}
+        or not settings.dev_login_token
+        or not secrets.compare_digest(token, settings.dev_login_token)
+    ):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+
+    user = db.scalar(select(User).where(User.username == "mawande"))
+    if user is None:
+        user = db.scalar(select(User).where(User.email == "mawande@gmail.com"))
+    if user is None:
+        user = User(
+            identity_provider="local",
+            identity_subject="local:mawande",
+            username=_new_username(db, "mawande"),
+            display_name="Mawande",
+            email="mawande@gmail.com",
+            password_hash=hash_password(secrets.token_urlsafe(32)),
+            email_verified=True,
+            email_verified_at=utcnow(),
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+
+    if not user.email_verified:
+        user.email_verified = True
+        user.email_verified_at = utcnow()
+        db.commit()
+
+    destination = next if next.startswith("/") and not next.startswith("//") else "/dashboard"
+    response = RedirectResponse(url=destination, status_code=status.HTTP_302_FOUND)
+    create_session(db, user, response, settings)
+    return response
 
 
 @router.post("/google", response_model=UserResponse)

@@ -1,21 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   AlertCircle,
   ArrowLeft,
   Ban,
   Check,
   Compass,
-  LayoutDashboard,
   MessageSquare,
   Plus,
-  LogOut,
   Paperclip,
   Search,
   Send,
-  Settings,
   Users,
-  WalletCards,
   WifiOff,
   X,
 } from "lucide-react";
@@ -33,7 +29,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { MessageItem } from "@/components/chat/MessageItem";
-import { EngageMark } from "@/components/EngageMark";
+import { AppNav } from "@/components/AppNav";
 import { ConversationMenu } from "@/components/chat/ConversationMenu";
 import { GroupDialog } from "@/components/chat/GroupDialog";
 import { ForwardDialog } from "@/components/chat/ForwardDialog";
@@ -287,7 +283,7 @@ function NewGroupDialog({
 }
 
 function Messages() {
-  const { currentUser, isAuthenticated, logout } = useAuth();
+  const { currentUser, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const isMobile = useIsMobile();
@@ -310,6 +306,7 @@ function Messages() {
   const [groupDialogOpen, setGroupDialogOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [showArchived, setShowArchived] = useState(false);
+  const [hasArchived, setHasArchived] = useState(false);
   const [pendingAttachments, setPendingAttachments] = useState<Attachment[]>([]);
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [attachmentError, setAttachmentError] = useState("");
@@ -394,6 +391,8 @@ function Messages() {
     try {
       const items = await getConversations(showArchived);
       setConversations(items);
+      if (showArchived) setHasArchived(items.length > 0);
+      else void getConversations(true).then((archived) => setHasArchived(archived.length > 0)).catch(() => undefined);
       return items;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to load conversations.");
@@ -922,7 +921,9 @@ function Messages() {
     setActiveConversation(null);
     setMessages([]);
     try {
-      setConversations(await getConversations(next));
+      const items = await getConversations(next);
+      setConversations(items);
+      if (next) setHasArchived(items.length > 0);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to load conversations.");
     } finally {
@@ -949,40 +950,12 @@ function Messages() {
   const sidebar = (
     <aside className="chat-sidebar flex h-full w-full flex-col border-r border-blue-200 bg-white md:w-[360px] xl:w-[392px] 2xl:w-[416px]">
       <div className="border-b border-blue-100 p-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <span className="chat-brand-mark"><EngageMark /></span>
-            <h1 className="text-xl font-bold text-blue-900">Engage</h1>
-            {unreadTotal > 0 && (
-              <span className="rounded-full bg-blue-500 px-2 py-0.5 text-xs font-semibold text-white">
-                {unreadTotal}
-              </span>
-            )}
+        <div className="chat-sidebar-heading">
+          <h1>Messages</h1>
+          <div className="chat-heading-actions">
+            {unreadTotal > 0 && <span className="chat-unread-badge">{unreadTotal} new</span>}
+            <button type="button" className="chat-add-person" onClick={() => navigate("/people")} aria-label="Add people" title="Add people"><Plus className="h-5 w-5" /></button>
           </div>
-        </div>
-        <nav className="chat-sidebar-appnav">
-          <Link to="/dashboard"><LayoutDashboard className="h-3.5 w-3.5" /> Home</Link>
-          <Link to="/discover"><Compass className="h-3.5 w-3.5" /> Discover</Link>
-          <Link to="/wallet"><WalletCards className="h-3.5 w-3.5" /> Wallet</Link>
-        </nav>
-        <div className="chat-actions mt-3 flex gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            className="flex-1 border-blue-300 text-blue-700"
-            onClick={() => navigate("/people")}
-          >
-            <Users className="mr-2 h-4 w-4" />
-            People
-          </Button>
-          <Button
-            size="sm"
-            className="flex-1 bg-blue-500 text-white hover:bg-blue-600"
-            onClick={() => setGroupOpen(true)}
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            Group
-          </Button>
         </div>
         <div className="relative mt-3">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-blue-400" />
@@ -993,13 +966,13 @@ function Messages() {
             className="border-blue-200 bg-blue-50 pl-9 text-sm"
           />
         </div>
-        <button
+        {(showArchived || hasArchived) && <button
           type="button"
           onClick={() => void toggleArchived()}
           className="mt-2 w-full text-left text-xs font-medium text-blue-600 hover:text-blue-800"
         >
           {showArchived ? "← Back to inbox" : "View archived conversations"}
-        </button>
+        </button>}
         {showArchived && (
           <p className="mt-2 rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-700">
             Archived conversations
@@ -1092,32 +1065,6 @@ function Messages() {
         )}
       </div>
 
-      <div className="border-t border-blue-100 p-3">
-        <div className="flex items-center gap-3 rounded-lg p-2">
-          <Avatar className="h-9 w-9">
-            <AvatarImage src={mediaUrl(currentUser.avatar_url)} />
-            <AvatarFallback className="bg-blue-100 text-blue-900">
-              {initials(currentUser.display_name || currentUser.username)}
-            </AvatarFallback>
-          </Avatar>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-blue-900">{currentUser.display_name}</p>
-            <p className="truncate text-xs text-blue-500">@{currentUser.username}</p>
-          </div>
-          <Button variant="ghost" size="icon" onClick={() => navigate("/settings")} aria-label="Settings">
-            <Settings className="h-4 w-4 text-blue-700" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => void logout().finally(() => navigate("/"))}
-            aria-label="Log out"
-            title="Log out"
-          >
-            <LogOut className="h-4 w-4 text-blue-700" />
-          </Button>
-        </div>
-      </div>
     </aside>
   );
 
@@ -1178,7 +1125,7 @@ function Messages() {
           {!connected && (
             <div className="flex items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-800">
               <WifiOff className="h-3.5 w-3.5" />
-              {connecting ? "Connecting to realtime…" : "Connection lost — reconnecting…"}
+              {connecting ? "Connecting to realtime…" : "Connection lost. Reconnecting…"}
             </div>
           )}
 
@@ -1385,29 +1332,22 @@ function Messages() {
           </div>
         </>
       ) : (
-        <div className="flex h-full flex-col items-center justify-center p-8 text-center">
-          <MessageSquare className="mb-4 h-14 w-14 text-blue-200" />
+        <div className="chat-welcome flex h-full flex-col items-center justify-center p-8 text-center">
+          <div className="chat-welcome-icon"><MessageSquare className="h-9 w-9" /></div>
           <h2 className="text-xl font-semibold text-blue-900">Your messages</h2>
           <p className="mt-2 max-w-sm text-sm text-blue-500">
             Select a conversation, or discover someone new to start chatting.
           </p>
-          <div className="mt-5 flex gap-2">
-            <Button className="bg-blue-500 text-white hover:bg-blue-600" onClick={() => navigate("/people")}>
-              <Compass className="mr-2 h-4 w-4" />
-              Find people
-            </Button>
-            <Button variant="outline" className="border-blue-300 text-blue-700" onClick={() => setGroupOpen(true)}>
-              <Users className="mr-2 h-4 w-4" />
-              New group
-            </Button>
-          </div>
+
         </div>
       )}
     </main>
   );
 
   return (
-    <div className="chat-shell flex h-screen overflow-hidden bg-blue-50">
+    <div className="messages-page">
+      <AppNav />
+      <div className="chat-shell flex overflow-hidden bg-blue-50">
       <div className={`chat-sidebar-wrap ${isMobile ? (showSidebar ? "flex w-full" : "hidden") : "flex"} h-full md:w-[360px] xl:w-[392px] 2xl:w-[416px]`}>
         {sidebar}
       </div>
@@ -1480,6 +1420,7 @@ function Messages() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      </div>
     </div>
   );
 }

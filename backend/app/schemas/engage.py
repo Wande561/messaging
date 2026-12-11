@@ -6,6 +6,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.crew import AuxTodayResponse, CrewSummaryResponse
+
 
 class DiscoveryItemResponse(BaseModel):
     id: str
@@ -25,19 +27,6 @@ class DiscoveryItemResponse(BaseModel):
     saved: bool = False
 
 
-class OpportunityResponse(BaseModel):
-    id: str
-    type: str
-    title: str
-    organisation: str
-    location: str
-    summary: str
-    closes_on: str | None = None
-    url: str | None = None
-    tags: list[str]
-    saved: bool = False
-
-
 class DiscoveryListResponse(BaseModel):
     items: list[DiscoveryItemResponse]
     categories: list[dict[str, str]]
@@ -45,15 +34,10 @@ class DiscoveryListResponse(BaseModel):
     saved_ids: list[str]
 
 
-class OpportunityListResponse(BaseModel):
-    items: list[OpportunityResponse]
-    saved_ids: list[str]
-
-
 class SavedItemRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     item_id: str = Field(min_length=1, max_length=80)
-    kind: Literal["discovery", "opportunity"] = "discovery"
+    kind: Literal["discovery"] = "discovery"
 
 
 class SavedItemResponse(BaseModel):
@@ -197,15 +181,6 @@ class WalletSummaryResponse(BaseModel):
     upcoming_bills: list[WalletBillResponse]
 
 
-class QuizResponse(BaseModel):
-    id: str
-    category: str
-    question: str
-    options: list[str]
-    answer: int
-    explanation: str
-
-
 class DashboardProgress(BaseModel):
     budget_total_cents: int
     budget_spent_cents: int
@@ -213,12 +188,6 @@ class DashboardProgress(BaseModel):
     goals_target_cents: int
     saved_count: int
     active_goal: WalletGoalResponse | None = None
-    achievements: list[str]
-
-
-class DashboardDay(BaseModel):
-    bills: list[WalletBillResponse]
-    events: list[DiscoveryItemResponse]
 
 
 class DashboardResponse(BaseModel):
@@ -229,11 +198,9 @@ class DashboardResponse(BaseModel):
     sections: list[str]
     available_sections: list[dict[str, str]]
     wallet: WalletSummaryResponse
-    day: DashboardDay
     discover: list[DiscoveryItemResponse]
-    opportunities: list[OpportunityResponse]
-    quiz: QuizResponse
-    challenge: dict[str, str]
+    crews: list[CrewSummaryResponse]
+    aux: AuxTodayResponse | None = None
     progress: DashboardProgress
     explore: list[DiscoveryItemResponse]
     saved_ids: list[str]

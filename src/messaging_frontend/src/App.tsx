@@ -6,6 +6,9 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Messages from "./pages/Messages";
 import Dashboard from "./pages/Dashboard";
 import Discover from "./pages/Discover";
+import Crews from "./pages/Crews";
+import StatusPage from "./pages/StatusPage";
+import CrewDetail from "./pages/CrewDetail";
 import NotFound from "./pages/NotFound";
 import Landing from "./pages/Landing";
 import Settings from "./pages/Settings";
@@ -23,17 +26,41 @@ const queryClient = new QueryClient();
 const App = () => {
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider>
-        <AuthProvider>
+      <AuthProvider>
         <TooltipProvider>
           <Toaster />
           <Sonner />
           <BrowserRouter>
+            <ThemeProvider>
             <Routes>
               <Route path="/" element={<Landing />} />
               <Route path="/login" element={<Landing initialAuth="login" />} />
               <Route path="/verify-email" element={<VerifyEmail />} />
               <Route path="/reset-password" element={<PasswordReset />} />
+              <Route
+                path="/crews"
+                element={
+                  <ProtectedRoute>
+                    <Crews />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/crews/:crewId"
+                element={
+                  <ProtectedRoute>
+                    <CrewDetail />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/status"
+                element={
+                  <ProtectedRoute>
+                    <StatusPage />
+                  </ProtectedRoute>
+                }
+              />
               <Route
                 path="/chat"
                 element={
@@ -85,10 +112,10 @@ const App = () => {
               />
               <Route path="*" element={<NotFound />} />
             </Routes>
+            </ThemeProvider>
           </BrowserRouter>
         </TooltipProvider>
-        </AuthProvider>
-      </ThemeProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 };

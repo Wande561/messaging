@@ -272,7 +272,7 @@ function PublicProfile() {
                 <div className="pp-about">
                   <span className="pp-label">About</span>
                   <p className={`pp-bio ${profile.bio ? "" : "is-empty"}`}>
-                    {profile.bio || "No bio yet — just good conversations."}
+                    {profile.bio || "No bio yet. Just good conversations."}
                   </p>
                 </div>
 
@@ -308,7 +308,7 @@ function PublicProfile() {
                 <p className="pp-connect-copy">
                   {isSelf
                     ? "Update your photo, bio and status whenever you like."
-                    : "A private, direct line — no feed, no noise, just the two of you."}
+                    : "A private, direct line. No feed, no noise, just the two of you."}
                 </p>
 
                 {isSelf ? (

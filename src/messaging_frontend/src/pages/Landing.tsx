@@ -25,7 +25,7 @@ const FEATURES = [
     icon: MessageCircle,
     label: "Messaging",
     title: "Conversations with room to breathe",
-    copy: "Direct messages, groups, replies and reactions — without the noise of a feed.",
+    copy: "Direct messages, groups, replies and reactions, without the noise of a feed.",
     tint: "sage",
     art: "chat",
   },
@@ -41,15 +41,15 @@ const FEATURES = [
     icon: WalletCards,
     label: "Wallet",
     title: "Money, without the spreadsheet",
-    copy: "Budgets, expenses, savings goals, subscriptions and the bills that sneak up.",
+    copy: "Budgets, bills and subscriptions, with reminders before they are due.",
     tint: "sand",
     art: "wallet",
   },
   {
     icon: Users,
-    label: "Community",
-    title: "Your circle, kept close",
-    copy: "Small groups and familiar faces, without the pressure of a public feed.",
+    label: "Crew",
+    title: "Your crew, kept close",
+    copy: "Plans, a shared pot, photos, chat and one song a day, with the people you actually see.",
     tint: "rose",
     art: "people",
   },
@@ -87,13 +87,13 @@ function FeatureArt({ kind }: { kind: FeatureArtKind }) {
       <div className="feature-art is-discover">
         <div className="feature-art-photos">
           <figure className="feature-art-photo feature-art-photo-main">
-            <img src="/discover-umhlanga.jpg" alt="Umhlanga pier at sunset" />
+            <img src="/landing/coast-town.jpg" alt="" />
           </figure>
           <figure className="feature-art-photo feature-art-photo-side">
-            <img src="/discover-cape-town.jpg" alt="Cape Town at golden hour" />
+            <img src="/landing/food-market.jpg" alt="" />
           </figure>
           <figure className="feature-art-photo feature-art-photo-side">
-            <img src="/discover-safari.jpg" alt="Safari at sunset" />
+            <img src="/landing/roadtrip.jpg" alt="" />
           </figure>
         </div>
       </div>
@@ -102,7 +102,7 @@ function FeatureArt({ kind }: { kind: FeatureArtKind }) {
   if (kind === "wallet") {
     return (
       <div className="feature-art is-wallet">
-        <img className="feature-art-wallet-photo" src="/feature-wallet.jpg" alt="" />
+        <img className="feature-art-wallet-photo" src="/landing/wallet-plan.jpg" alt="" />
         <span className="feature-art-wallet-shade" aria-hidden="true" />
         <div className="feature-art-wallet-overlay">
           <span className="feature-art-kicker">Left of budget</span>
@@ -187,16 +187,16 @@ function DiscoverIcon({ kind }: { kind: (typeof DISCOVER_CARDS)[number]["icon"] 
 
 
 const HERO_CHATS = [
-  { incoming: "Still on for Saturday?", reply: "Yes — count me in." },
+  { incoming: "Still on for Saturday?", reply: "Yes, count me in." },
   { incoming: "Karoo or the coast?", reply: "Karoo. Found a spot." },
   { incoming: "I’ll send the address.", reply: "Got it. See you at six." },
 ];
 
 const SHOWCASE = [
-  { number: "1", label: "Private", copy: "Group chats, inside jokes and plans that actually happen.", tone: "messages", image: "/showcase-private.jpg" },
-  { number: "2", label: "Nearby", copy: "A short list of places and things worth leaving the house for.", tone: "discover", image: "/showcase-nearby.jpg" },
-  { number: "3", label: "Clear", copy: "What came in, what went out, and what is left for the month.", tone: "wallet", image: "/showcase-clear.jpg" },
-  { number: "4", label: "Rooted", copy: "Built around South African days, not a feed from somewhere else.", tone: "people", image: "/showcase-rooted.jpg" },
+  { number: "1", label: "Messaging", copy: "Group chats, inside jokes and plans that actually happen.", tone: "messages", image: "/landing/hero-friends.jpg" },
+  { number: "2", label: "Nearby", copy: "A short list of places and things worth leaving the house for.", tone: "discover", image: "/landing/coast-town.jpg" },
+  { number: "3", label: "Clear", copy: "What came in, what went out, and what is left for the month.", tone: "wallet", image: "/landing/wallet-plan.jpg" },
+  { number: "4", label: "Crew", copy: "Plans, a shared pot, photos and chat. Your people in one private place.", tone: "people", image: "/landing/sparklers.jpg" },
 ] as const;
 
 
@@ -379,10 +379,7 @@ function Landing({ initialAuth }: { initialAuth?: AuthMode }) {
             <div className="landing-hero-stage">
               <figure className="landing-hero-figure">
                 <div className="landing-hero-media">
-                  <img
-                    src="/engage-hero.jpg"
-                    alt="A person holding a phone while using Engage"
-                  />
+                  <img src="/landing/hero-friends.jpg" alt="" />
                   <div className="landing-live-layer" aria-hidden="true">
                     <div className="landing-live-bubble landing-live-incoming">
                       <div key={chatIndex} className="landing-live-cycle">
@@ -415,7 +412,7 @@ function Landing({ initialAuth }: { initialAuth?: AuthMode }) {
         <section className="landing-features" id="features">
           <div className="landing-features-head">
             <h2>Everything you need to <em>feel closer.</em></h2>
-            <p>Messaging, discovery, money and momentum brought together without the noise.</p>
+            <p>Messaging, discovery, money and your crew, brought together without the noise.</p>
           </div>
           <div className="landing-features-rail">
             {FEATURES.map((feature, index) => {
@@ -505,7 +502,7 @@ function Landing({ initialAuth }: { initialAuth?: AuthMode }) {
         <section className="landing-craft" id="craft" ref={craftRef}>
           <div className="landing-craft-grid">
             <div className="landing-craft-left">
-              <h2>Built for<br />real life.</h2>
+              <h2>Built for<br />your crew.</h2>
             </div>
             <div className="landing-craft-stage" aria-hidden="true">
               <div className="craft-object">
@@ -545,8 +542,8 @@ function Landing({ initialAuth }: { initialAuth?: AuthMode }) {
               </div>
             </div>
             <div className="landing-craft-right">
-              <h3>Calm by<br />default.</h3>
-              <p>Clear type, honest colour and motion that never gets in the way. Everything you need is where you expect it to be.</p>
+              <h3>One home<br />for your crew.</h3>
+              <p>Plans, a shared pot, photos, chat and the daily aux, kept private, easy to find, and built around the people you actually see.</p>
             </div>
           </div>
         </section>
@@ -558,8 +555,8 @@ function Landing({ initialAuth }: { initialAuth?: AuthMode }) {
               <div className="landing-money-rule" />
               <h2>Money, with a little <em>more calm.</em></h2>
               <p className="landing-money-lede">
-                Set a budget, log an expense, put something away, and see the small things
-                that add up. A personal tracker — not a bank.
+                Set a budget for the month, register your bills and subscriptions, and see
+                what is already committed. A personal planner, not a bank.
               </p>
               <button type="button" className="landing-text-link" onClick={() => openAuth("login")}>
                 Open your wallet <ArrowUpRight className="h-4 w-4" />
@@ -570,8 +567,8 @@ function Landing({ initialAuth }: { initialAuth?: AuthMode }) {
               <div className="landing-money-rule is-loading"><span /></div>
               <p className="landing-money-note-title">A clearer month, without the spreadsheet.</p>
               <p className="landing-money-note-copy">
-                See what came in, what went out, and what is left. No bank connections,
-                no accounts to sync — just a simple record that helps you make the next choice.
+                See what you planned, what is due and what is left to plan. No bank connections,
+                no accounts to sync, just a simple record that helps you make the next choice.
               </p>
             </div>
           </div>
@@ -582,11 +579,11 @@ function Landing({ initialAuth }: { initialAuth?: AuthMode }) {
             </article>
             <article>
               <span className="landing-money-number">02.</span>
-              <h3>Log the everyday</h3>
+              <h3>Register the bills</h3>
             </article>
             <article>
               <span className="landing-money-number">03.</span>
-              <h3>Watch it add up</h3>
+              <h3>Get reminded</h3>
             </article>
           </div>
         </section>

@@ -2,7 +2,6 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
-  ArrowLeft,
   Ban,
   Bell,
   Camera,
@@ -33,6 +32,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "../components/ui/alert-dialog";
+import { AppNav } from "../components/AppNav";
 import { GoogleIdentityButton } from "../components/GoogleIdentityButton";
 import {
   currentPushSubscription,
@@ -386,19 +386,10 @@ function Settings() {
 
   return (
     <div className="settings-page min-h-screen bg-gradient-to-br from-blue-50 to-white">
+      <AppNav />
       <div className="settings-workspace mx-auto max-w-6xl px-4 py-8">
         <div className="settings-page-header mb-8 flex items-center gap-4">
-          <Button
-            onClick={() => navigate("/dashboard")}
-            variant="ghost"
-            size="icon"
-            className="text-blue-900"
-            aria-label="Back to dashboard"
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
           <div className="settings-heading">
-            <p className="settings-kicker">YOUR SPACE</p>
             <h1 className="text-2xl font-bold text-blue-900">Settings</h1>
             <p className="text-sm text-blue-600">Manage your profile, privacy, and account security.</p>
           </div>

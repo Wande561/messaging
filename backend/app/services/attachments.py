@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import Settings
-from app.models import Attachment, ConversationParticipant, Message, User
+from app.models import Attachment, ConversationParticipant, CrewMember, CrewReelItem, Message, User
 from app.schemas.conversation import AttachmentSummary
 from app.services.images import ImageValidationError, process_avatar
 from app.services.storage import LocalStorage, R2Storage
@@ -167,9 +167,29 @@ def get_attachment_for_user(db: Session, user: User, attachment_id: uuid.UUID) -
     if attachment is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Attachment not found")
     if attachment.message_id is None:
-        if attachment.uploader_id != user.id:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Attachment not found")
-        return attachment
+        if attachment.uploader_id == user.id:
+            return attachment
+        from app.models import Status
+        from app.services.statuses import can_view_status
+
+        status_item = db.scalar(
+            select(Status).where(Status.attachment_id == attachment.id)
+        )
+        if status_item is not None and can_view_status(db, user.id, status_item):
+            return attachment
+        reel_item = db.scalar(
+            select(CrewReelItem).where(CrewReelItem.attachment_id == attachment.id)
+        )
+        if reel_item is not None:
+            membership = db.scalar(
+                select(CrewMember).where(
+                    CrewMember.crew_id == reel_item.crew_id,
+                    CrewMember.user_id == user.id,
+                )
+            )
+            if membership is not None:
+                return attachment
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Attachment not found")
     message = db.scalar(
         select(Message)
         .options(joinedload(Message.conversation))

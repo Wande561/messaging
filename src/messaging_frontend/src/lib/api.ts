@@ -583,19 +583,6 @@ export interface DiscoveryCategory {
   blurb: string;
 }
 
-export interface Opportunity {
-  id: string;
-  type: "job" | "internship" | "bursary" | "learnership" | string;
-  title: string;
-  organisation: string;
-  location: string;
-  summary: string;
-  closes_on: string | null;
-  url: string | null;
-  tags: string[];
-  saved: boolean;
-}
-
 export interface WalletTransaction {
   id: string;
   kind: "expense" | "income";
@@ -664,13 +651,161 @@ export interface WalletSummary {
   upcoming_bills: WalletBill[];
 }
 
-export interface QuizQuestion {
+export interface CrewMember {
   id: string;
-  category: string;
+  username: string;
+  display_name: string;
+  avatar_url: string | null;
+  role: "owner" | "member" | string;
+  joined_at: string;
+}
+
+export interface CrewSummary {
+  id: string;
+  name: string;
+  description: string | null;
+  emoji: string;
+  color: string;
+  member_count: number;
+  role: "owner" | "member" | string;
+  conversation_id: string | null;
+  created_at: string;
+}
+
+export interface CrewDetail extends CrewSummary {
+  created_by: string;
+  members: CrewMember[];
+}
+
+export interface CrewPlanAttendee {
+  id: string;
+  display_name: string;
+  avatar_url: string | null;
+  status: "going" | "maybe" | "out" | string;
+}
+
+export interface CrewPlan {
+  id: string;
+  title: string;
+  description: string | null;
+  starts_at: string | null;
+  location: string | null;
+  status: "idea" | "confirmed" | "done" | string;
+  created_by: string;
+  created_at: string;
+  attendees: CrewPlanAttendee[];
+  my_status: string | null;
+  going_count: number;
+  maybe_count: number;
+  out_count: number;
+}
+
+export interface CrewPotEntry {
+  id: string;
+  user_id: string;
+  display_name: string;
+  kind: "contribution" | "expense" | string;
+  amount_cents: number;
+  note: string;
+  occurred_on: string;
+  created_at: string;
+}
+
+export interface CrewPotSummary {
+  contributions_total_cents: number;
+  expenses_total_cents: number;
+  balance_cents: number;
+  entries: CrewPotEntry[];
+}
+
+export interface CrewReelItem {
+  id: string;
+  user_id: string;
+  display_name: string;
+  kind: "note" | "photo" | "file" | string;
+  text: string | null;
+  attachment_url: string | null;
+  created_at: string;
+}
+
+export interface CrewBucketItem {
+  id: string;
+  title: string;
+  done: boolean;
+  created_by: string;
+  created_at: string;
+}
+
+export interface CrewPoll {
+  id: string;
   question: string;
   options: string[];
-  answer: number;
-  explanation: string;
+  counts: number[];
+  total_votes: number;
+  my_vote: number | null;
+  created_by: string;
+  created_by_name: string;
+  created_at: string;
+}
+
+export interface CrewMilestone {
+  id: string;
+  title: string;
+  note: string | null;
+  achieved_on: string;
+  created_at: string;
+}
+
+export interface CrewTradition {
+  id: string;
+  title: string;
+  cadence: string;
+  next_on: string | null;
+  created_at: string;
+}
+
+export interface AuxReaction {
+  emoji: string;
+  count: number;
+  reacted_by_me: boolean;
+}
+
+export interface AuxEntry {
+  id: string;
+  user_id: string;
+  user_name: string;
+  song_title: string;
+  artist: string;
+  url: string;
+  cover_url: string | null;
+  for_date: string;
+  created_at: string;
+  reactions: AuxReaction[];
+}
+
+export interface AuxToday {
+  entry: AuxEntry | null;
+  turn_user_id: string | null;
+  turn_user_name: string | null;
+  is_my_turn: boolean;
+  playlist: AuxEntry[];
+  month_playlist: AuxEntry[];
+  month_song_count: number;
+  month_artists: string[];
+}
+
+export interface CrewRecap {
+  month: string;
+  plans: number;
+  completed_plans: number;
+  pot_contributions_cents: number;
+  pot_expenses_cents: number;
+  reel_items: number;
+  aux_songs: number;
+  milestones: number;
+  traditions: number;
+  member_count: number;
+  top_artists: string[];
 }
 
 export interface DashboardData {
@@ -681,11 +816,9 @@ export interface DashboardData {
   sections: string[];
   available_sections: Array<{ id: string; label: string; description: string }>;
   wallet: WalletSummary;
-  day: { bills: WalletBill[]; events: DiscoveryItem[] };
   discover: DiscoveryItem[];
-  opportunities: Opportunity[];
-  quiz: QuizQuestion;
-  challenge: { id: string; title: string; description: string; link: string; cta: string };
+  crews: CrewSummary[];
+  aux: AuxToday | null;
   progress: {
     budget_total_cents: number;
     budget_spent_cents: number;
@@ -693,7 +826,6 @@ export interface DashboardData {
     goals_target_cents: number;
     saved_count: number;
     active_goal: WalletGoal | null;
-    achievements: string[];
   };
   explore: DiscoveryItem[];
   saved_ids: string[];
@@ -713,23 +845,13 @@ export const getDiscovery = (params: { category?: string; q?: string; city?: str
   }>(`/api/discover${query ? `?${query}` : ""}`);
 };
 
-export const getOpportunities = (params: { type?: string; q?: string } = {}) => {
-  const search = new URLSearchParams();
-  if (params.type && params.type !== "all") search.set("type", params.type);
-  if (params.q) search.set("q", params.q);
-  const query = search.toString();
-  return apiRequest<{ items: Opportunity[]; saved_ids: string[] }>(
-    `/api/opportunities${query ? `?${query}` : ""}`,
-  );
-};
-
-export const saveItem = (itemId: string, kind: "discovery" | "opportunity" = "discovery") =>
+export const saveItem = (itemId: string, kind: "discovery" = "discovery") =>
   apiRequest<{ item_id: string; kind: string; saved: boolean }>("/api/saved-items", {
     method: "POST",
     body: JSON.stringify({ item_id: itemId, kind }),
   });
 
-export const unsaveItem = (itemId: string, kind: "discovery" | "opportunity" = "discovery") =>
+export const unsaveItem = (itemId: string, kind: "discovery" = "discovery") =>
   apiRequest<{ item_id: string; kind: string; saved: boolean }>(
     `/api/saved-items/${kind}/${encodeURIComponent(itemId)}`,
     { method: "DELETE" },
@@ -830,3 +952,286 @@ export const deleteWalletBill = (id: string) =>
 
 export const getWalletTransactions = () =>
   apiRequest<WalletTransaction[]>("/api/wallet/transactions");
+
+/* ---------------------------------------------------------------------------
+   Crews and Pass the Aux
+   ------------------------------------------------------------------------- */
+
+export const getCrews = () => apiRequest<CrewSummary[]>("/api/crews");
+
+export const getCrew = (crewId: string) =>
+  apiRequest<CrewDetail>(`/api/crews/${encodeURIComponent(crewId)}`);
+
+export const createCrew = (payload: {
+  name: string;
+  description?: string | null;
+  emoji?: string;
+  color?: string;
+  member_ids?: string[];
+}) =>
+  apiRequest<CrewDetail>("/api/crews", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+
+export const updateCrew = (
+  crewId: string,
+  payload: { name?: string; description?: string | null; emoji?: string; color?: string },
+) =>
+  apiRequest<CrewDetail>(`/api/crews/${encodeURIComponent(crewId)}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+
+export const deleteCrew = (crewId: string) =>
+  apiRequest<void>(`/api/crews/${encodeURIComponent(crewId)}`, { method: "DELETE" });
+
+export const addCrewMember = (crewId: string, userId: string) =>
+  apiRequest<CrewDetail>(`/api/crews/${encodeURIComponent(crewId)}/members`, {
+    method: "POST",
+    body: JSON.stringify({ user_id: userId }),
+  });
+
+export const removeCrewMember = (crewId: string, memberId: string) =>
+  apiRequest<void>(
+    `/api/crews/${encodeURIComponent(crewId)}/members/${encodeURIComponent(memberId)}`,
+    { method: "DELETE" },
+  );
+
+export const getCrewPlans = (crewId: string) =>
+  apiRequest<CrewPlan[]>(`/api/crews/${encodeURIComponent(crewId)}/plans`);
+
+export const createCrewPlan = (
+  crewId: string,
+  payload: {
+    title: string;
+    description?: string | null;
+    starts_at?: string | null;
+    location?: string | null;
+    status?: "idea" | "confirmed" | "done";
+  },
+) =>
+  apiRequest<CrewPlan>(`/api/crews/${encodeURIComponent(crewId)}/plans`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+
+export const updateCrewPlan = (
+  crewId: string,
+  planId: string,
+  payload: {
+    title?: string;
+    description?: string | null;
+    starts_at?: string | null;
+    location?: string | null;
+    status?: "idea" | "confirmed" | "done";
+  },
+) =>
+  apiRequest<CrewPlan>(
+    `/api/crews/${encodeURIComponent(crewId)}/plans/${encodeURIComponent(planId)}`,
+    { method: "PATCH", body: JSON.stringify(payload) },
+  );
+
+export const deleteCrewPlan = (crewId: string, planId: string) =>
+  apiRequest<void>(
+    `/api/crews/${encodeURIComponent(crewId)}/plans/${encodeURIComponent(planId)}`,
+    { method: "DELETE" },
+  );
+
+export const rsvpCrewPlan = (
+  crewId: string,
+  planId: string,
+  status: "going" | "maybe" | "out",
+) =>
+  apiRequest<CrewPlan>(
+    `/api/crews/${encodeURIComponent(crewId)}/plans/${encodeURIComponent(planId)}/rsvp`,
+    { method: "POST", body: JSON.stringify({ status }) },
+  );
+
+export const getCrewPot = (crewId: string) =>
+  apiRequest<CrewPotSummary>(`/api/crews/${encodeURIComponent(crewId)}/pot`);
+
+export const addCrewPotEntry = (
+  crewId: string,
+  payload: {
+    kind: "contribution" | "expense";
+    amount_cents: number;
+    note?: string;
+    occurred_on?: string | null;
+  },
+) =>
+  apiRequest<CrewPotSummary>(`/api/crews/${encodeURIComponent(crewId)}/pot`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+
+export const getCrewReel = (crewId: string) =>
+  apiRequest<CrewReelItem[]>(`/api/crews/${encodeURIComponent(crewId)}/reel`);
+
+export const addCrewReelItem = (
+  crewId: string,
+  payload: { text?: string | null; attachment_id?: string | null },
+) =>
+  apiRequest<CrewReelItem>(`/api/crews/${encodeURIComponent(crewId)}/reel`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+
+export const getCrewBucket = (crewId: string) =>
+  apiRequest<CrewBucketItem[]>(`/api/crews/${encodeURIComponent(crewId)}/bucket`);
+
+export const addCrewBucketItem = (crewId: string, title: string) =>
+  apiRequest<CrewBucketItem>(`/api/crews/${encodeURIComponent(crewId)}/bucket`, {
+    method: "POST",
+    body: JSON.stringify({ title }),
+  });
+
+export const toggleCrewBucketItem = (crewId: string, itemId: string) =>
+  apiRequest<CrewBucketItem>(
+    `/api/crews/${encodeURIComponent(crewId)}/bucket/${encodeURIComponent(itemId)}`,
+    { method: "PATCH" },
+  );
+
+export const deleteCrewBucketItem = (crewId: string, itemId: string) =>
+  apiRequest<void>(
+    `/api/crews/${encodeURIComponent(crewId)}/bucket/${encodeURIComponent(itemId)}`,
+    { method: "DELETE" },
+  );
+
+export const getCrewPolls = (crewId: string) =>
+  apiRequest<CrewPoll[]>(`/api/crews/${encodeURIComponent(crewId)}/polls`);
+
+export const createCrewPoll = (crewId: string, question: string, options: string[]) =>
+  apiRequest<CrewPoll>(`/api/crews/${encodeURIComponent(crewId)}/polls`, {
+    method: "POST",
+    body: JSON.stringify({ question, options }),
+  });
+
+export const voteCrewPoll = (crewId: string, pollId: string, optionIndex: number) =>
+  apiRequest<CrewPoll>(
+    `/api/crews/${encodeURIComponent(crewId)}/polls/${encodeURIComponent(pollId)}/vote`,
+    { method: "POST", body: JSON.stringify({ option_index: optionIndex }) },
+  );
+
+export const getCrewMilestones = (crewId: string) =>
+  apiRequest<CrewMilestone[]>(`/api/crews/${encodeURIComponent(crewId)}/milestones`);
+
+export const addCrewMilestone = (
+  crewId: string,
+  payload: { title: string; note?: string | null; achieved_on?: string | null },
+) =>
+  apiRequest<CrewMilestone>(`/api/crews/${encodeURIComponent(crewId)}/milestones`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+
+export const getCrewTraditions = (crewId: string) =>
+  apiRequest<CrewTradition[]>(`/api/crews/${encodeURIComponent(crewId)}/traditions`);
+
+export const addCrewTradition = (
+  crewId: string,
+  payload: { title: string; cadence?: string; next_on?: string | null },
+) =>
+  apiRequest<CrewTradition>(`/api/crews/${encodeURIComponent(crewId)}/traditions`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+
+export const getCrewAux = (crewId: string) =>
+  apiRequest<AuxToday>(`/api/crews/${encodeURIComponent(crewId)}/aux`);
+
+export const shareCrewAux = (
+  crewId: string,
+  payload: { song_title: string; artist?: string; url: string; cover_url?: string | null },
+) =>
+  apiRequest<AuxToday>(`/api/crews/${encodeURIComponent(crewId)}/aux`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+
+export const reactCrewAux = (crewId: string, entryId: string, emoji: string) =>
+  apiRequest<AuxToday>(
+    `/api/crews/${encodeURIComponent(crewId)}/aux/${encodeURIComponent(entryId)}/react`,
+    { method: "POST", body: JSON.stringify({ emoji }) },
+  );
+
+export const getCrewRecap = (crewId: string, month?: string) => {
+  const query = month ? `?month=${encodeURIComponent(month)}` : "";
+  return apiRequest<CrewRecap>(`/api/crews/${encodeURIComponent(crewId)}/recap${query}`);
+};
+
+
+export const STATUS_BG_COLORS = [
+  "#153b2b",
+  "#b15f3f",
+  "#1f4d4a",
+  "#121513",
+  "#d6a53c",
+  "#2456e6",
+] as const;
+
+export interface StatusItem {
+  id: string;
+  user_id: string;
+  username: string;
+  display_name: string;
+  avatar_url: string | null;
+  kind: "photo" | "text" | string;
+  image_url: string | null;
+  caption: string | null;
+  text: string | null;
+  bg_color: string;
+  created_at: string;
+  expires_at: string;
+  viewed_by_me: boolean;
+  view_count: number;
+}
+
+export interface StatusGroup {
+  user_id: string;
+  username: string;
+  display_name: string;
+  avatar_url: string | null;
+  viewed_all: boolean;
+  statuses: StatusItem[];
+}
+
+export const getStatusFeed = () => apiRequest<StatusGroup[]>("/api/statuses");
+
+export const getMyStatuses = () => apiRequest<StatusItem[]>("/api/statuses/mine");
+
+export const createStatus = (payload: {
+  kind: "photo" | "text";
+  attachment_id?: string | null;
+  caption?: string | null;
+  text?: string | null;
+  bg_color?: string;
+}) =>
+  apiRequest<StatusItem>("/api/statuses", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+
+export const viewStatus = (statusId: string) =>
+  apiRequest<StatusItem>(`/api/statuses/${encodeURIComponent(statusId)}/view`, {
+    method: "POST",
+  });
+
+export type StatusAudience = "conversations" | "only_me";
+export const getStatusSettings = () => apiRequest<{ audience: StatusAudience }>("/api/statuses/settings");
+export const updateStatusSettings = (audience: StatusAudience) =>
+  apiRequest<{ audience: StatusAudience }>("/api/statuses/settings", { method: "PUT", body: JSON.stringify({ audience }) });
+
+export interface StatusViewerInfo {
+  id: string;
+  username: string;
+  display_name: string;
+  avatar_url: string | null;
+  viewed_at: string;
+}
+
+export const getStatusViewers = (statusId: string) =>
+  apiRequest<StatusViewerInfo[]>(`/api/statuses/${encodeURIComponent(statusId)}/viewers`);
+
+export const deleteStatus = (statusId: string) =>
+  apiRequest<void>(`/api/statuses/${encodeURIComponent(statusId)}`, { method: "DELETE" });

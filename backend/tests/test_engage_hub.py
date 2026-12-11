@@ -11,7 +11,7 @@ def test_discover_dashboard_and_saved_items(client, fake_mailer):
     discovery = client.get("/api/discover")
     assert discovery.status_code == 200
     body = discovery.json()
-    assert len(body["items"]) == 24
+    assert len(body["items"]) == 25
     assert body["categories"][0]["id"] == "places"
     assert body["cities"]
 
@@ -25,27 +25,27 @@ def test_discover_dashboard_and_saved_items(client, fake_mailer):
     assert dashboard.status_code == 200
     payload = dashboard.json()
     assert payload["sections"] == [
-        "day",
+        "crews",
+        "aux",
         "discover",
-        "opportunities",
-        "entertainment",
         "progress",
         "explore",
     ]
-    assert len(payload["discover"]) == 3
-    assert len(payload["opportunities"]) == 3
+    assert [item["id"] for item in payload["discover"]] == [
+        "orlando-towers", "bourkes-luck-potholes", "drakensberg-amphitheatre"
+    ]
+    assert payload["crews"] == []
+    assert payload["aux"] is None
     assert payload["progress"]["saved_count"] == 1
-    assert payload["quiz"]["options"]
-    assert payload["day"]["events"]
 
     preferences = client.patch(
         "/api/dashboard/preferences",
-        json={"sections": ["day", "discover", "progress"]},
+        json={"sections": ["crews", "discover", "progress"]},
     )
     assert preferences.status_code == 200
-    assert preferences.json()["sections"] == ["day", "discover", "progress"]
+    assert preferences.json()["sections"] == ["crews", "discover", "progress"]
 
-    assert client.get("/api/opportunities").status_code == 200
+    assert client.get("/api/opportunities").status_code == 404
     assert client.post(
         "/api/saved-items", json={"item_id": "not-real", "kind": "discovery"}
     ).status_code == 404
@@ -138,4 +138,3 @@ def test_wallet_crud_and_summary(client, fake_mailer):
     dashboard = client.get("/api/dashboard")
     assert dashboard.status_code == 200
     assert dashboard.json()["wallet"]["expense_cents"] == 24_900
-    assert dashboard.json()["progress"]["achievements"]

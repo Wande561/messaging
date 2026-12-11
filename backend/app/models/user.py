@@ -40,6 +40,9 @@ class User(Base):
     allow_new_conversations: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default="true"
     )
+    status_audience: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="conversations", server_default="conversations"
+    )
     show_online_status: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default="true"
     )

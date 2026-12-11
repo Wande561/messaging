@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { AppNav } from "@/components/AppNav";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -142,33 +143,12 @@ export function AddUserPage({ onBack }: AddUserPageProps) {
 
   return (
     <div className="people-page min-h-screen bg-blue-50">
-      <div className="people-topbar sticky top-0 z-10 border-b border-blue-200 bg-white p-4 shadow-sm">
-        <div className="people-topbar-inner mx-auto flex max-w-5xl items-center gap-3">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={goBack}
-            className="h-9 w-9 text-blue-900 hover:bg-blue-100 hover:text-blue-700"
-            aria-label="Back"
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
-          <div>
-            <h1 className="text-xl font-semibold text-blue-900">Discover people</h1>
-            <p className="text-sm text-blue-600">Find people by username or display name</p>
-          </div>
-        </div>
-      </div>
-
-      <div className="people-content mx-auto max-w-5xl p-4 pb-8">
-        <section className="people-intro">
-          <div>
-            <p className="people-intro-kicker">ENGAGE COMMUNITY</p>
-            <h2>Find your people.</h2>
-            <p>Meet the people behind the conversations. Search by name or username to get started.</p>
-          </div>
-          <div className="people-intro-mark" aria-hidden="true"><Users /></div>
-        </section>
+      <AppNav />
+      <main className="people-content mx-auto p-4 pb-8">
+        <header className="people-page-heading">
+          <button type="button" className="people-back" onClick={goBack} aria-label="Go back"><ArrowLeft className="h-5 w-5" /></button>
+          <div><h1>Find people</h1><p>Search by username or display name to start a conversation.</p></div>
+        </header>
         <Card className="people-search-card mb-6 border-blue-200 bg-white shadow-sm">
           <CardHeader className="border-b border-blue-100">
             <CardTitle className="flex items-center gap-2 text-blue-900">
@@ -344,50 +324,7 @@ export function AddUserPage({ onBack }: AddUserPageProps) {
           </Card>
         )}
 
-        {!hasSearched && (
-          <Card className="people-guide-card border-blue-200 bg-white shadow-sm">
-            <CardHeader className="border-b border-blue-100">
-              <p className="people-guide-kicker">A QUICK GUIDE</p>
-              <CardTitle className="flex items-center gap-2 text-blue-900">
-                <UserPlus className="h-5 w-5" />
-                Make a connection
-              </CardTitle>
-              <CardDescription>Three simple ways to find the right person.</CardDescription>
-            </CardHeader>
-            <CardContent className="people-guide-list pt-6">
-              <div className="space-y-4 text-blue-700">
-                <div className="people-guide-step flex items-start gap-3">
-                  <div className="people-guide-number mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-blue-500 text-sm font-semibold text-white">
-                    1
-                  </div>
-                  <div>
-                    <p className="font-medium">Search by username</p>
-                    <p className="text-sm text-blue-600">Usernames are unique, so the exact handle works best.</p>
-                  </div>
-                </div>
-                <div className="people-guide-step flex items-start gap-3">
-                  <div className="people-guide-number mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-blue-500 text-sm font-semibold text-white">
-                    2
-                  </div>
-                  <div>
-                    <p className="font-medium">Or search by display name</p>
-                    <p className="text-sm text-blue-600">Display names don't have to be unique, so you may see several people.</p>
-                  </div>
-                </div>
-                <div className="people-guide-step flex items-start gap-3">
-                  <div className="people-guide-number mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-blue-500 text-sm font-semibold text-white">
-                    3
-                  </div>
-                  <div>
-                    <p className="font-medium">Open a public profile</p>
-                    <p className="text-sm text-blue-600">View their bio, status and joined date, then start a conversation.</p>
-                  </div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-      </div>
+      </main>
     </div>
   );
 }

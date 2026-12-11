@@ -1,6 +1,6 @@
 # Engage API
 
-FastAPI and PostgreSQL service for the Engage migration. Phases 2–4 add authentication, profiles/discovery, conversations, messaging, delivery/read watermarks, WebSocket events, presence, typing indicators, and group conversations. Phase 7 adds privacy controls, blocking, password management and safe account deletion. Phase 8 adds privacy-aware online presence, last-seen timestamps and typing indicators. Phase 9 adds Web Push notifications, attachments (Cloudflare R2 with local development fallback), replies, reactions, forwarding, message deletion, conversation controls, and group administration. Legacy DFX, Motoko, ledger, and canister configuration remain in the repository and are not changed by this service.
+FastAPI and PostgreSQL service for the Engage migration. Phases 2 to 4 add authentication, profiles/discovery, conversations, messaging, delivery/read watermarks, WebSocket events, presence, typing indicators, and group conversations. Phase 7 adds privacy controls, blocking, password management and safe account deletion. Phase 8 adds privacy-aware online presence, last-seen timestamps and typing indicators. Phase 9 adds Web Push notifications, attachments (Cloudflare R2 with local development fallback), replies, reactions, forwarding, message deletion, conversation controls, and group administration. Legacy DFX, Motoko, ledger, and canister configuration remain in the repository and are not changed by this service.
 
 ## Local setup
 
@@ -71,11 +71,11 @@ Privacy is enforced server-side: non-discoverable and blocked users disappear fr
 ## Conversation and messaging endpoints
 
 - `POST /api/conversations`: body `{participant_id}`. Creates a direct conversation or returns the existing one (201 created, 200 reused). Self-conversations and suspended targets are rejected.
-- `POST /api/conversations/group`: body `{title, participant_ids}` (2–50 other users). Creates a group conversation.
+- `POST /api/conversations/group`: body `{title, participant_ids}` (2 to 50 other users). Creates a group conversation.
 - `GET /api/conversations`: conversations for the authenticated user, ordered by latest activity. Each item includes all participants, `other_participant` for direct chats, `title` for groups, `last_active_at`, the latest message, and `unread_count`.
 - `GET /api/conversations/{id}`: conversation detail; non-members receive 404.
 - `GET /api/conversations/{id}/messages?limit=30&before=<ISO>&before_id=<uuid>`: participant-only history in chronological order. Pages return `items`, `has_more`, `next_before`, and `next_before_id`. The composite cursor is deterministic even when two messages share a timestamp.
-- `POST /api/conversations/{id}/messages`: body `{content}` (trimmed, 1–4000 characters). The sender is always the authenticated user; client-supplied sender IDs are rejected.
+- `POST /api/conversations/{id}/messages`: body `{content}` (trimmed, 1 to 4000 characters). The sender is always the authenticated user; client-supplied sender IDs are rejected.
 - `POST /api/conversations/{id}/read`: marks the conversation read up to now, or up to `{message_id}` when supplied. Updates `last_read_at` (and `last_delivered_at`).
 - `GET /api/conversations/unread-count`: total unread plus a per-conversation breakdown.
 - `DELETE /api/conversations/{id}/messages/{message_id}`: soft-delete the sender's own message.
@@ -109,15 +109,15 @@ Client → server events:
 - `{"type":"ping","timestamp":<client timestamp>}`
 
 Server → client events:
-- `connection.established` — `user_id`, auto-joined `conversation_ids`, heartbeat interval.
-- `connection.error` — `code`, `detail`, optional `client_message_id`.
+- `connection.established`: `user_id`, auto-joined `conversation_ids`, heartbeat interval.
+- `connection.error`: `code`, `detail`, optional `client_message_id`.
 - `conversation.joined` / `conversation.left` / `conversation.created`.
-- `message.accepted` — the send request passed validation and is being persisted.
-- `message.acknowledged` — persistence succeeded; includes `message`, `message_id`, `client_message_id`, `duplicate`.
-- `message.new` — persisted message broadcast to authorized room members.
-- `message.delivered` — a recipient client received the message or advanced its delivery watermark.
-- `message.delivery_failed` — `code` (`invalid_content`, `forbidden`, `rate_limited`, `persistence_failed`), `detail`.
-- `message.read` — recipient read watermark advanced.
+- `message.accepted`: the send request passed validation and is being persisted.
+- `message.acknowledged`: persistence succeeded; includes `message`, `message_id`, `client_message_id`, `duplicate`.
+- `message.new`: persisted message broadcast to authorized room members.
+- `message.delivered`: a recipient client received the message or advanced its delivery watermark.
+- `message.delivery_failed`: `code` (`invalid_content`, `forbidden`, `rate_limited`, `persistence_failed`), `detail`.
+- `message.read`: recipient read watermark advanced.
 - `typing.started` / `typing.stopped`, `presence.online` / `presence.offline` / `presence.last_seen`, `pong`.
 
 Sending over the socket validates membership, validates and rate-limits content (30 messages per 60 seconds per connection), sends `message.accepted`, persists in PostgreSQL, then sends `message.acknowledged` and broadcasts `message.new`. Nothing is broadcast before the transaction commits. `client_message_id` is unique per sender, so reconnect retries and REST fallbacks cannot duplicate a message. The REST endpoint accepts the same optional `client_message_id` and returns 200 with the existing message on replay.

@@ -55,13 +55,29 @@ DISCOVERY_CATEGORIES: list[dict[str, str]] = [
 
 DISCOVERY_ITEMS: list[dict] = [
     {
+        "id": "orlando-towers",
+        "category": "places",
+        "title": "Orlando Towers",
+        "subtitle": "Soweto, Gauteng",
+        "city": "Soweto",
+        "province": "Gauteng",
+        "summary": "Soweto's colourful landmark and former power station cooling towers.",
+        "description": "The painted cooling towers are a distinctive landmark in Orlando, Soweto.",
+        "emoji": "🏙️",
+        "tags": ["Landmark", "Art"],
+        "url": None,
+        "price": None,
+        "date": None,
+        "featured": False,
+    },
+    {
         "id": "table-mountain",
         "category": "places",
         "title": "Table Mountain",
         "subtitle": "Cape Town, Western Cape",
         "city": "Cape Town",
         "province": "Western Cape",
-        "summary": "The city's moody, impossible backdrop — best seen slowly and on foot.",
+        "summary": "The city's moody, impossible backdrop, best seen slowly and on foot.",
         "description": (
             "Ride the cableway for the postcard view, or take the Platteklip Gorge "
             "route if you want to earn it. Go early: the mountain makes its own "
@@ -531,208 +547,11 @@ DISCOVERY_ITEMS: list[dict] = [
     },
 ]
 
-OPPORTUNITIES: list[dict] = [
-    {
-        "id": "nsfas-2027",
-        "type": "bursary",
-        "title": "NSFAS 2027 funding",
-        "organisation": "NSFAS",
-        "location": "South Africa",
-        "summary": "Government funding for eligible students at public universities and TVET colleges.",
-        "closes_on": "2027-01-31",
-        "url": "https://www.nsfas.org.za",
-        "tags": ["Undergraduate", "TVET", "Funding"],
-    },
-    {
-        "id": "wethinkcode-2027",
-        "type": "learnership",
-        "title": "Software engineering bootcamp",
-        "organisation": "WeThinkCode_",
-        "location": "Johannesburg / Cape Town",
-        "summary": "A tuition-free, peer-to-peer route into software engineering.",
-        "closes_on": "2027-02-15",
-        "url": "https://www.wethinkcode.co.za",
-        "tags": ["Coding", "No experience needed"],
-    },
-    {
-        "id": "explore-ai-learnership",
-        "type": "internship",
-        "title": "Data science learnership",
-        "organisation": "ExploreAI Academy",
-        "location": "Remote / Cape Town",
-        "summary": "Structured, project-led training for a career in data.",
-        "closes_on": "2027-01-20",
-        "url": "https://explore.ai/academy",
-        "tags": ["Data", "Remote", "Portfolio"],
-    },
-    {
-        "id": "sasol-bursary",
-        "type": "bursary",
-        "title": "Sasol bursary programme",
-        "organisation": "Sasol",
-        "location": "South Africa",
-        "summary": "Funding for engineering, science and commerce students.",
-        "closes_on": "2027-03-15",
-        "url": "https://www.sasolbursaries.com",
-        "tags": ["Engineering", "Science", "Funding"],
-    },
-    {
-        "id": "entelect-graduate",
-        "type": "job",
-        "title": "Graduate software programme",
-        "organisation": "Entelect",
-        "location": "Johannesburg / Cape Town / Durban",
-        "summary": "A graduate programme for developers who want to build at scale.",
-        "closes_on": "2027-04-30",
-        "url": "https://www.entelect.co.za/careers",
-        "tags": ["Graduate", "Software", "Hybrid"],
-    },
-    {
-        "id": "capaciti-learnership",
-        "type": "learnership",
-        "title": "Tech learnership",
-        "organisation": "Capaciti",
-        "location": "South Africa",
-        "summary": "Work-integrated learning for young people entering the digital economy.",
-        "closes_on": "2027-02-28",
-        "url": "https://capaciti.org.za",
-        "tags": ["Digital", "Work experience", "Youth"],
-    },
-    {
-        "id": "offerzen-junior",
-        "type": "job",
-        "title": "Junior developer roles",
-        "organisation": "OfferZen",
-        "location": "Remote / South Africa",
-        "summary": "A curated marketplace of tech roles from companies that are hiring now.",
-        "closes_on": "2027-05-31",
-        "url": "https://www.offerzen.com",
-        "tags": ["Tech", "Remote", "Junior"],
-    },
-    {
-        "id": "standard-bank-graduate",
-        "type": "internship",
-        "title": "Graduate programme",
-        "organisation": "Standard Bank",
-        "location": "Johannesburg, Gauteng",
-        "summary": "Rotational graduate opportunities across banking and technology.",
-        "closes_on": "2027-03-31",
-        "url": "https://www.standardbank.com/sbg/standard-bank-group/careers",
-        "tags": ["Finance", "Graduate", "Gauteng"],
-    },
-]
-
-QUIZ_QUESTIONS: list[dict] = [
-    {
-        "id": "mother-city",
-        "category": "Cities",
-        "question": "Which South African city is known as the Mother City?",
-        "options": ["Durban", "Cape Town", "Johannesburg", "Pretoria"],
-        "answer": 1,
-        "explanation": "Cape Town is affectionately called the Mother City.",
-    },
-    {
-        "id": "isiZulu",
-        "category": "Language",
-        "question": "What does the isiZulu greeting 'Sawubona' mean?",
-        "options": ["Goodbye", "I see you", "Thank you", "Good night"],
-        "answer": 1,
-        "explanation": "Sawubona literally means 'I see you' — a greeting that acknowledges the person.",
-    },
-    {
-        "id": "protea",
-        "category": "Nature",
-        "question": "Which flower is South Africa's national flower?",
-        "options": ["King protea", "Agapanthus", "Aloe", "Fynbos fern"],
-        "answer": 0,
-        "explanation": "The king protea (Protea cynaroides) is the national flower.",
-    },
-    {
-        "id": "longest-river",
-        "category": "Geography",
-        "question": "Which is South Africa's longest river?",
-        "options": ["Orange River", "Limpopo River", "Vaal River", "Tugela River"],
-        "answer": 0,
-        "explanation": "The Orange River runs roughly 2,200 km from the Drakensberg to the Atlantic.",
-    },
-    {
-        "id": "eleven-languages",
-        "category": "Language",
-        "question": "How many official languages does South Africa have?",
-        "options": ["9", "10", "11", "12"],
-        "answer": 2,
-        "explanation": "South Africa has 11 official languages, with South African Sign Language added in 2023.",
-    },
-    {
-        "id": "table-mountain-flat",
-        "category": "Nature",
-        "question": "What is the name of the flat-topped mountain overlooking Cape Town?",
-        "options": ["Lion's Head", "Table Mountain", "Signal Hill", "Devil's Peak"],
-        "answer": 1,
-        "explanation": "Table Mountain is the flat-topped icon behind the city.",
-    },
-    {
-        "id": "freedom-day",
-        "category": "History",
-        "question": "On which date does South Africa celebrate Freedom Day?",
-        "options": ["27 April", "16 June", "9 August", "24 September"],
-        "answer": 0,
-        "explanation": "Freedom Day marks the first democratic elections on 27 April 1994.",
-    },
-    {
-        "id": "karoo",
-        "category": "Geography",
-        "question": "The Karoo is best described as which kind of landscape?",
-        "options": ["Tropical rainforest", "Semi-desert", "Coastal wetland", "Alpine tundra"],
-        "answer": 1,
-        "explanation": "The Karoo is a vast semi-desert region, known for open skies and quiet towns.",
-    },
-]
-
-DAILY_CHALLENGES: list[dict[str, str]] = [
-    {
-        "id": "save-small",
-        "title": "Save a little",
-        "description": "Move R50 into a savings goal — small, steady amounts count.",
-        "link": "/wallet",
-        "cta": "Open Wallet",
-    },
-    {
-        "id": "one-expense",
-        "title": "Know your spend",
-        "description": "Log one expense from today. Awareness is the whole game.",
-        "link": "/wallet",
-        "cta": "Log an expense",
-    },
-    {
-        "id": "one-discovery",
-        "title": "Find one thing",
-        "description": "Save a place, event or idea you would actually like to visit.",
-        "link": "/discover",
-        "cta": "Explore Discover",
-    },
-    {
-        "id": "reach-out",
-        "title": "Say hello",
-        "description": "Send one message to someone you have been meaning to catch up with.",
-        "link": "/chat",
-        "cta": "Open messages",
-    },
-    {
-        "id": "budget-check",
-        "title": "Check the plan",
-        "description": "Open your budget and adjust one category to match real life.",
-        "link": "/wallet",
-        "cta": "Review budget",
-    },
-]
-
 DASHBOARD_SECTIONS: list[dict[str, str]] = [
-    {"id": "day", "label": "Your Day", "description": "Bills, reminders and what is coming up."},
+    {"id": "crews", "label": "Your Crews", "description": "Your people, plans and the aux."},
+    {"id": "aux", "label": "Pass the Aux", "description": "Today's song and whose turn it is."},
     {"id": "discover", "label": "Discover", "description": "Places, events and ideas around South Africa."},
-    {"id": "opportunities", "label": "Opportunities", "description": "Jobs, internships and bursaries."},
-    {"id": "entertainment", "label": "Entertainment", "description": "A daily quiz and a small challenge."},
-    {"id": "progress", "label": "Your Progress", "description": "Budgets, savings and small wins."},
+    {"id": "progress", "label": "Your Progress", "description": "Budget, committed bills and subscriptions."},
     {"id": "explore", "label": "Explore", "description": "Popular places and local businesses."},
 ]
 
@@ -741,16 +560,6 @@ DEFAULT_DASHBOARD_SECTIONS = [section["id"] for section in DASHBOARD_SECTIONS]
 
 def today_iso() -> str:
     return date.today().isoformat()
-
-
-def quiz_for_today() -> dict:
-    index = date.today().toordinal() % len(QUIZ_QUESTIONS)
-    return QUIZ_QUESTIONS[index]
-
-
-def challenge_for_today() -> dict[str, str]:
-    index = date.today().toordinal() % len(DAILY_CHALLENGES)
-    return DAILY_CHALLENGES[index]
 
 
 def _matches(item: dict, query: str) -> bool:
@@ -787,41 +596,6 @@ def discovery_items(
             item["title"].casefold(),
         ),
     )
-
-
-def opportunities(
-    *,
-    type: str | None = None,
-    query: str = "",
-) -> list[dict]:
-    items = OPPORTUNITIES
-    if type and type != "all":
-        items = [item for item in items if item["type"] == type]
-    if query:
-        items = [
-            item
-            for item in items
-            if _matches(
-                {
-                    **item,
-                    "subtitle": item.get("organisation", ""),
-                    "city": item.get("location", ""),
-                    "description": item.get("summary", ""),
-                },
-                query,
-            )
-        ]
-    return sorted(items, key=lambda item: (item.get("closes_on") or "9999-12-31", item["title"].casefold()))
-
-
-def upcoming_events(*, limit: int = 5) -> list[dict]:
-    today = date.today().isoformat()
-    events = [
-        item
-        for item in DISCOVERY_ITEMS
-        if item["category"] in {"events", "weekend"} and item.get("date") and item["date"] >= today
-    ]
-    return sorted(events, key=lambda item: item["date"])[:limit]
 
 
 def cities() -> list[str]:

@@ -9,9 +9,17 @@ class Settings(BaseSettings):
     app_name: str = "Engage API"
     environment: str = "development"
     database_url: str = "postgresql+psycopg://engage:engage@localhost:5432/engage"
-    frontend_origins: list[str] = ["http://localhost:3000"]
+    frontend_origins: list[str] = [
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://localhost:3001",
+        "http://127.0.0.1:3001",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ]
     google_client_id: str | None = None
-    frontend_base_url: str = "http://localhost:3000"
+    frontend_base_url: str = "http://localhost:5173"
+    dev_login_token: str | None = None
     session_cookie_name: str = "engage_session"
     session_cookie_samesite: Literal["lax", "strict", "none"] = "lax"
     session_ttl_hours: int = Field(default=168, gt=0)

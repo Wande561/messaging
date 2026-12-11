@@ -15,9 +15,11 @@ from app.db.session import get_db
 from app.api.attachments import router as attachments_router
 from app.api.auth import router as auth_router
 from app.api.conversations import router as conversations_router
+from app.api.crews import router as crews_router
 from app.api.dashboard import router as dashboard_router
 from app.api.discover import router as discover_router
 from app.api.push import router as push_router
+from app.api.statuses import router as statuses_router
 from app.api.users import router as users_router
 from app.api.wallet import router as wallet_router
 from app.api.ws import router as ws_router
@@ -51,6 +53,8 @@ app.include_router(discover_router)
 app.include_router(dashboard_router)
 app.include_router(wallet_router)
 app.include_router(conversations_router)
+app.include_router(crews_router)
+app.include_router(statuses_router)
 app.include_router(push_router)
 app.include_router(ws_router)
 

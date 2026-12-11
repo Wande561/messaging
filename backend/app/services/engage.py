@@ -18,14 +18,13 @@ from app.models import (
     WalletSubscription,
     WalletTransaction,
 )
+from app.services import crews as crews_service
 from app.schemas.engage import (
     CategorySpend,
-    DashboardDay,
     DashboardPreferenceResponse,
     DashboardProgress,
     DashboardResponse,
     DiscoveryItemResponse,
-    OpportunityResponse,
     WalletSummaryResponse,
 )
 
@@ -64,10 +63,6 @@ def _discovery_payload(item: dict, saved: set[str]) -> DiscoveryItemResponse:
     return DiscoveryItemResponse(**item, saved=item["id"] in saved)
 
 
-def _opportunity_payload(item: dict, saved: set[str]) -> OpportunityResponse:
-    return OpportunityResponse(**item, saved=item["id"] in saved)
-
-
 def discovery_list(
     db: Session,
     user_id: UUID,
@@ -82,18 +77,6 @@ def discovery_list(
         category=category, query=query, city=city, featured=featured
     )
     return [_discovery_payload(item, saved) for item in items]
-
-
-def opportunity_list(
-    db: Session,
-    user_id: UUID,
-    *,
-    type: str | None = None,
-    query: str = "",
-) -> list[OpportunityResponse]:
-    saved = saved_ids(db, user_id, "opportunity")
-    items = content.opportunities(type=type, query=query)
-    return [_opportunity_payload(item, saved) for item in items]
 
 
 def _month_bounds(today: date) -> tuple[date, date]:
@@ -220,7 +203,7 @@ def dashboard(db: Session, user: User) -> DashboardResponse:
     by_id = {item["id"]: item for item in content.DISCOVERY_ITEMS}
     discover_picks = [
         by_id[item_id]
-        for item_id in ("table-mountain", "first-thursdays-cape-town", "wolfgat")
+        for item_id in ("orlando-towers", "bourkes-luck-potholes", "drakensberg-amphitheatre")
         if item_id in by_id
     ]
     explore_picks = [
@@ -230,36 +213,18 @@ def dashboard(db: Session, user: User) -> DashboardResponse:
     ]
     explore_items = [_discovery_payload(item, saved) for item in explore_picks]
     discover_items = [_discovery_payload(item, saved) for item in discover_picks]
-    opportunity_items = [
-        _opportunity_payload(item, saved) for item in content.opportunities()[:3]
-    ]
-    event_items = [
-        _discovery_payload(item, saved) for item in content.upcoming_events(limit=3)
-    ]
     first_name = user.display_name.split()[0] if user.display_name else user.username
     active_goal = next(
         (goal for goal in summary.goals if goal.saved_cents < goal.target_cents),
         summary.goals[0] if summary.goals else None,
     )
-    achievements: list[str] = []
-    if summary.budgets:
-        achievements.append("Budget set")
-    if summary.goals:
-        achievements.append("Goal in motion")
-    if len(saved) >= 3:
-        achievements.append("Curator")
-    elif saved:
-        achievements.append("First save")
-    if summary.saved_cents >= 50_000:
-        achievements.append("R500 saved")
-    elif summary.saved_cents > 0:
-        achievements.append("Saving steadily")
-    if summary.expense_cents > 0:
-        achievements.append("Tracking expenses")
-    if not achievements:
-        achievements.append("Fresh start")
-
     sections = get_sections(db, user.id)
+    crew_summaries = crews_service.list_crews(db, user.id)
+    featured_aux = (
+        crews_service.aux_today(db, crew_summaries[0].id, user.id)
+        if crew_summaries
+        else None
+    )
     return DashboardResponse(
         greeting=_greeting(datetime.now().hour),
         first_name=first_name,
@@ -268,11 +233,9 @@ def dashboard(db: Session, user: User) -> DashboardResponse:
         sections=sections,
         available_sections=content.DASHBOARD_SECTIONS,
         wallet=summary,
-        day=DashboardDay(bills=summary.upcoming_bills[:3], events=event_items),
         discover=discover_items,
-        opportunities=opportunity_items,
-        quiz=content.quiz_for_today(),
-        challenge=content.challenge_for_today(),
+        crews=crew_summaries,
+        aux=featured_aux,
         progress=DashboardProgress(
             budget_total_cents=summary.budget_total_cents,
             budget_spent_cents=summary.expense_cents,
@@ -280,7 +243,6 @@ def dashboard(db: Session, user: User) -> DashboardResponse:
             goals_target_cents=summary.goals_target_cents,
             saved_count=len(saved),
             active_goal=active_goal,
-            achievements=achievements,
         ),
         explore=explore_items,
         saved_ids=sorted(saved),

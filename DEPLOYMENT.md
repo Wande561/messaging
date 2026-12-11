@@ -11,9 +11,9 @@ The project serves the Vite SPA from Vercel’s static build and runs the FastAP
 
 ## Configuration in the repository
 
-- `vercel.json` — builds `src/messaging_frontend`, publishes `src/messaging_frontend/dist`, routes `/api/*` and `/health` to `api/index.py`, and falls back to the SPA.
-- `api/index.py` — Vercel entrypoint that exports the existing FastAPI `app`.
-- `requirements.txt` — backend dependencies for the function.
+- `vercel.json`: builds `src/messaging_frontend`, publishes `src/messaging_frontend/dist`, routes `/api/*` and `/health` to `api/index.py`, and falls back to the SPA.
+- `api/index.py`: Vercel entrypoint that exports the existing FastAPI `app`.
+- `requirements.txt`: backend dependencies for the function.
 - The `engage-db` Neon resource is connected and injects `DATABASE_URL` and related Postgres variables.
 - `backend/app/core/config.py` normalises Neon/Vercel `postgres://` and `postgresql://` URLs to `postgresql+psycopg://`.
 

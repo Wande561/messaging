@@ -9,12 +9,11 @@ export const DISCOVERY_META: Record<string, { emoji: string; tint: string; label
   resources: { emoji: "📚", tint: "olive", label: "Learn" },
 };
 
-export const OPPORTUNITY_LABELS: Record<string, string> = {
-  job: "Job",
-  internship: "Internship",
-  bursary: "Bursary",
-  learnership: "Learnership",
-};
+export const AUX_REACTIONS = ["❤️", "🔥", "🥹", "😂", "🔁"] as const;
+
+export const CREW_COLORS = ["sage", "clay", "amber", "sand", "teal", "rose"] as const;
+
+export const CREW_EMOJIS = ["🫂", "🌿", "🔥", "🎧", "🏡", "✨", "🌊", "🎲"] as const;
 
 export const WALLET_CATEGORIES = [
   "Food",
@@ -89,4 +88,14 @@ export function dueLabel(value: string | null | undefined): string {
 export function percent(part: number, total: number): number {
   if (!total || total <= 0) return 0;
   return Math.max(0, Math.min(100, Math.round((part / total) * 100)));
+}
+
+export function timeAgo(value: string): string {
+  const diff = Math.max(0, Date.now() - new Date(value).getTime());
+  const minutes = Math.floor(diff / 60_000);
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
 }
