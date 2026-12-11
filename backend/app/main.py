@@ -17,7 +17,6 @@ from app.api.auth import router as auth_router
 from app.api.conversations import router as conversations_router
 from app.api.crews import router as crews_router
 from app.api.dashboard import router as dashboard_router
-from app.api.discover import router as discover_router
 from app.api.push import router as push_router
 from app.api.statuses import router as statuses_router
 from app.api.users import router as users_router
@@ -49,7 +48,6 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(attachments_router)
 app.include_router(users_router)
-app.include_router(discover_router)
 app.include_router(dashboard_router)
 app.include_router(wallet_router)
 app.include_router(conversations_router)

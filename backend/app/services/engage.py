@@ -10,7 +10,6 @@ from sqlalchemy.orm import Session
 from app import content
 from app.models import (
     DashboardPreference,
-    SavedItem,
     User,
     WalletBill,
     WalletBudget,
@@ -24,7 +23,6 @@ from app.schemas.engage import (
     DashboardPreferenceResponse,
     DashboardProgress,
     DashboardResponse,
-    DiscoveryItemResponse,
     WalletSummaryResponse,
 )
 
@@ -50,33 +48,6 @@ def set_sections(db: Session, user_id: UUID, sections: list[str]) -> DashboardPr
         pref.sections = cleaned
     db.commit()
     return DashboardPreferenceResponse(sections=cleaned)
-
-
-def saved_ids(db: Session, user_id: UUID, kind: str | None = None) -> set[str]:
-    query = select(SavedItem.item_id).where(SavedItem.user_id == user_id)
-    if kind:
-        query = query.where(SavedItem.kind == kind)
-    return set(db.scalars(query).all())
-
-
-def _discovery_payload(item: dict, saved: set[str]) -> DiscoveryItemResponse:
-    return DiscoveryItemResponse(**item, saved=item["id"] in saved)
-
-
-def discovery_list(
-    db: Session,
-    user_id: UUID,
-    *,
-    category: str | None = None,
-    query: str = "",
-    city: str | None = None,
-    featured: bool | None = None,
-) -> list[DiscoveryItemResponse]:
-    saved = saved_ids(db, user_id, "discovery")
-    items = content.discovery_items(
-        category=category, query=query, city=city, featured=featured
-    )
-    return [_discovery_payload(item, saved) for item in items]
 
 
 def _month_bounds(today: date) -> tuple[date, date]:
@@ -199,20 +170,6 @@ def _greeting(hour: int) -> str:
 def dashboard(db: Session, user: User) -> DashboardResponse:
     summary = wallet_summary(db, user.id)
     today = date.today()
-    saved = saved_ids(db, user.id)
-    by_id = {item["id"]: item for item in content.DISCOVERY_ITEMS}
-    discover_picks = [
-        by_id[item_id]
-        for item_id in ("orlando-towers", "bourkes-luck-potholes", "drakensberg-amphitheatre")
-        if item_id in by_id
-    ]
-    explore_picks = [
-        by_id[item_id]
-        for item_id in ("kalk-bay-books", "bourkes-luck-potholes", "first-thursdays-cape-town", "mungo")
-        if item_id in by_id
-    ]
-    explore_items = [_discovery_payload(item, saved) for item in explore_picks]
-    discover_items = [_discovery_payload(item, saved) for item in discover_picks]
     first_name = user.display_name.split()[0] if user.display_name else user.username
     active_goal = next(
         (goal for goal in summary.goals if goal.saved_cents < goal.target_cents),
@@ -233,7 +190,6 @@ def dashboard(db: Session, user: User) -> DashboardResponse:
         sections=sections,
         available_sections=content.DASHBOARD_SECTIONS,
         wallet=summary,
-        discover=discover_items,
         crews=crew_summaries,
         aux=featured_aux,
         progress=DashboardProgress(
@@ -241,9 +197,6 @@ def dashboard(db: Session, user: User) -> DashboardResponse:
             budget_spent_cents=summary.expense_cents,
             saved_cents=summary.saved_cents,
             goals_target_cents=summary.goals_target_cents,
-            saved_count=len(saved),
             active_goal=active_goal,
         ),
-        explore=explore_items,
-        saved_ids=sorted(saved),
     )

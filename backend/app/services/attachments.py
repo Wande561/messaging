@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import Settings
-from app.models import Attachment, ConversationParticipant, CrewMember, CrewReelItem, Message, User
+from app.models import Attachment, ConversationParticipant, Crew, CrewMember, CrewReelItem, Message, User
 from app.schemas.conversation import AttachmentSummary
 from app.services.images import ImageValidationError, process_avatar
 from app.services.storage import LocalStorage, R2Storage
@@ -150,10 +150,14 @@ def delete_pending_attachment(
     db: Session, user: User, attachment_id: uuid.UUID, storage: LocalStorage | R2Storage
 ) -> None:
     attachment = db.get(Attachment, attachment_id)
+    crew_picture = db.scalar(
+        select(Crew.id).where(Crew.avatar_attachment_id == attachment_id)
+    )
     if (
         attachment is None
         or attachment.uploader_id != user.id
         or attachment.message_id is not None
+        or crew_picture is not None
     ):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Attachment not found")
     key = attachment.storage_key
@@ -184,6 +188,18 @@ def get_attachment_for_user(db: Session, user: User, attachment_id: uuid.UUID) -
             membership = db.scalar(
                 select(CrewMember).where(
                     CrewMember.crew_id == reel_item.crew_id,
+                    CrewMember.user_id == user.id,
+                )
+            )
+            if membership is not None:
+                return attachment
+        crew = db.scalar(
+            select(Crew).where(Crew.avatar_attachment_id == attachment.id)
+        )
+        if crew is not None:
+            membership = db.scalar(
+                select(CrewMember).where(
+                    CrewMember.crew_id == crew.id,
                     CrewMember.user_id == user.id,
                 )
             )

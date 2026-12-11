@@ -1,8 +1,6 @@
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import {
   CirclePlus,
-  Compass,
-  LayoutDashboard,
   MessageCircle,
   Users,
   WalletCards,
@@ -12,11 +10,9 @@ import { useAuth } from "@/context/AppContext";
 import { mediaUrl } from "@/lib/api";
 
 const NAV_ITEMS = [
-  { to: "/dashboard", label: "Home", icon: LayoutDashboard },
   { to: "/crews", label: "Crews", icon: Users },
   { to: "/status", label: "Status", icon: CirclePlus },
   { to: "/chat", label: "Messages", icon: MessageCircle },
-  { to: "/discover", label: "Discover", icon: Compass },
   { to: "/wallet", label: "Wallet", icon: WalletCards },
 ];
 
@@ -31,6 +27,7 @@ function initials(name: string) {
 
 export function AppNav() {
   const { currentUser } = useAuth();
+  const location = useLocation();
 
   return (
     <header className="engage-nav">
@@ -41,6 +38,11 @@ export function AppNav() {
               key={item.to}
               to={item.to}
               className={({ isActive }) => `engage-nav-link ${isActive ? "is-active" : ""}`}
+              onClick={() => {
+                if (item.to === "/chat" && location.pathname === "/chat") {
+                  window.dispatchEvent(new Event("engage:show-conversation-list"));
+                }
+              }}
             >
               <item.icon className="h-4 w-4" />
               <span>{item.label}</span>

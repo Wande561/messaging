@@ -20,6 +20,7 @@ from app.realtime import (
 from app.schemas.conversation import (
     ConversationDetail,
     ConversationSummary,
+    ContactNameRequest,
     ConversationFlagRequest,
     CreateConversationRequest,
     CreateGroupConversationRequest,
@@ -53,6 +54,7 @@ from app.services.conversations import (
     remove_reaction,
     send_message,
     set_conversation_flag,
+    set_contact_nickname,
     unread_counts,
     update_group_title,
 )
@@ -320,6 +322,17 @@ def rename_group(
 ) -> ConversationDetail:
     update_group_title(db, user, conversation_id, payload.title)
     background_tasks.add_task(notify_conversation_updated, conversation_id)
+    return get_conversation_detail(db, user, conversation_id, manager.online_ids())
+
+
+@router.patch("/{conversation_id}/contact-name", response_model=ConversationDetail)
+def rename_contact(
+    conversation_id: UUID,
+    payload: ContactNameRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> ConversationDetail:
+    set_contact_nickname(db, user, conversation_id, payload.nickname)
     return get_conversation_detail(db, user, conversation_id, manager.online_ids())
 
 

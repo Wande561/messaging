@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.auth.dependencies import utcnow
-from app.models import Conversation, ConversationParticipant, Message, User, UserBlock
+from app.models import ContactNickname, Conversation, ConversationParticipant, Message, User, UserBlock
 from app.services.attachments import attachment_summary, pending_attachments
 from app.services.profile import blocked_between
 from app.schemas.conversation import (
@@ -46,6 +46,7 @@ def participant_summary(
     user: User,
     online_ids: set[UUID] | None = None,
     viewer_id: UUID | None = None,
+    nickname: str | None = None,
 ) -> ParticipantSummary:
     is_self = viewer_id is not None and viewer_id == user.id
     visible_online = bool(online_ids and user.id in online_ids) and (
@@ -56,12 +57,40 @@ def participant_summary(
         id=user.id,
         username=user.username,
         display_name=user.display_name,
+        nickname=nickname,
         avatar_url=user.avatar_url,
         status=user.status,
         is_online=visible_online,
         is_deleted=user.deleted_at is not None,
         last_seen_at=visible_last_seen,
     )
+
+
+def _contact_nicknames(
+    db: Session, owner_id: UUID, contact_ids: list[UUID] | set[UUID]
+) -> dict[UUID, str]:
+    ids = set(contact_ids) - {owner_id}
+    if not ids:
+        return {}
+    return {
+        contact_id: nickname
+        for contact_id, nickname in db.execute(
+            select(ContactNickname.contact_id, ContactNickname.nickname).where(
+                ContactNickname.owner_id == owner_id,
+                ContactNickname.contact_id.in_(ids),
+            )
+        ).all()
+    }
+
+
+def _conversation_nicknames(db: Session, owner_id: UUID, conversation_id: UUID) -> dict[UUID, str]:
+    contact_ids = db.scalars(
+        select(ConversationParticipant.user_id).where(
+            ConversationParticipant.conversation_id == conversation_id,
+            ConversationParticipant.user_id != owner_id,
+        )
+    ).all()
+    return _contact_nicknames(db, owner_id, contact_ids)
 
 
 def _membership(db: Session, conversation_id: UUID, user_id: UUID) -> ConversationParticipant | None:
@@ -302,7 +331,9 @@ def _message_summary(
     message: Message,
     viewer_id: UUID,
     watermarks: dict[UUID, tuple[datetime | None, datetime | None]],
+    nicknames: dict[UUID, str] | None = None,
 ) -> MessageSummary:
+    nicknames = nicknames or {}
     if message.sender_id == viewer_id:
         other_ids = [user_id for user_id in watermarks if user_id != viewer_id]
         is_delivered = bool(other_ids) and all(
@@ -339,7 +370,10 @@ def _message_summary(
         reply = message.reply_to
         reply_to = ReplyPreview(
             id=reply.id,
-            sender_name=reply.sender.display_name if reply.sender else "Unknown",
+            sender_name=(
+                nicknames.get(reply.sender_id)
+                or (reply.sender.display_name if reply.sender else "Unknown")
+            ),
             content=None if reply.deleted_at is not None else (reply.content[:160] or None),
             is_deleted=reply.deleted_at is not None,
         )
@@ -347,7 +381,11 @@ def _message_summary(
     return MessageSummary(
         id=message.id,
         conversation_id=message.conversation_id,
-        sender=participant_summary(message.sender, viewer_id=viewer_id),
+        sender=participant_summary(
+            message.sender,
+            viewer_id=viewer_id,
+            nickname=nicknames.get(message.sender_id),
+        ),
         content=message.content,
         client_message_id=message.client_message_id,
         created_at=message.created_at,
@@ -370,9 +408,34 @@ def _message_summary(
     )
 
 
+def _message_summary_for_viewer(
+    db: Session,
+    message: Message,
+    viewer_id: UUID,
+    watermarks: dict[UUID, tuple[datetime | None, datetime | None]],
+) -> MessageSummary:
+    return _message_summary(
+        message,
+        viewer_id,
+        watermarks,
+        _contact_nicknames(
+            db,
+            viewer_id,
+            [
+                message.sender_id,
+                *(
+                    [message.reply_to.sender_id]
+                    if message.reply_to is not None
+                    else []
+                ),
+            ],
+        ),
+    )
+
+
 def message_summary_for_viewer(db: Session, message: Message, viewer_id: UUID) -> MessageSummary:
     watermarks = _watermarks(db, [message.conversation_id]).get(message.conversation_id, {})
-    return _message_summary(message, viewer_id, watermarks)
+    return _message_summary_for_viewer(db, message, viewer_id, watermarks)
 
 
 def _build_summaries(
@@ -413,8 +476,13 @@ def _build_summaries(
         .join(User, User.id == ConversationParticipant.user_id)
         .where(ConversationParticipant.conversation_id.in_(ids))
     ).all()
+    nicknames = _contact_nicknames(
+        db, current_user.id, [user.id for _, user in participant_rows]
+    )
     for membership_row, user in participant_rows:
-        summary = participant_summary(user, online_ids, current_user.id)
+        summary = participant_summary(
+            user, online_ids, current_user.id, nickname=nicknames.get(user.id)
+        )
         summary.role = membership_row.role
         participants.setdefault(membership_row.conversation_id, []).append(summary)
 
@@ -448,7 +516,10 @@ def _build_summaries(
                 other_participant=other if conversation.kind == "direct" else None,
                 last_message=(
                     _message_summary(
-                        last, current_user.id, watermarks.get(conversation.id, {})
+                        last,
+                        current_user.id,
+                        watermarks.get(conversation.id, {}),
+                        nicknames,
                     )
                     if last is not None
                     else None
@@ -515,6 +586,50 @@ def get_conversation_detail(
     return ConversationDetail(**summary.model_dump())
 
 
+def set_contact_nickname(
+    db: Session,
+    current_user: User,
+    conversation_id: UUID,
+    nickname: str | None,
+) -> None:
+    conversation, _ = get_conversation_for_user(db, conversation_id, current_user.id)
+    if conversation.kind != "direct":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Contact nicknames are available in direct conversations",
+        )
+    contact_id = db.scalar(
+        select(ConversationParticipant.user_id).where(
+            ConversationParticipant.conversation_id == conversation.id,
+            ConversationParticipant.user_id != current_user.id,
+        )
+    )
+    if contact_id is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND)
+
+    normalized = nickname.strip() if nickname else ""
+    if len(normalized) > 80:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Contact name must be 80 characters or fewer",
+        )
+    existing = db.get(ContactNickname, (current_user.id, contact_id))
+    if not normalized:
+        if existing is not None:
+            db.delete(existing)
+    elif existing is None:
+        db.add(
+            ContactNickname(
+                owner_id=current_user.id,
+                contact_id=contact_id,
+                nickname=normalized,
+            )
+        )
+    else:
+        existing.nickname = normalized
+    db.commit()
+
+
 def list_messages(
     db: Session,
     current_user: User,
@@ -547,11 +662,15 @@ def list_messages(
     has_more = len(rows) > limit
     page = list(reversed(rows[:limit]))
     watermarks = _watermarks(db, [conversation.id]).get(conversation.id, {})
+    nicknames = _conversation_nicknames(db, current_user.id, conversation.id)
     next_before = page[0].created_at if has_more and page else None
     next_before_id = page[0].id if has_more and page else None
     return (
         MessagePage(
-            items=[_message_summary(message, current_user.id, watermarks) for message in page],
+            items=[
+                _message_summary(message, current_user.id, watermarks, nicknames)
+                for message in page
+            ],
             has_more=has_more,
             next_before=next_before,
             next_before_id=next_before_id,
@@ -617,7 +736,7 @@ def send_message(
         if existing is not None:
             watermarks = _watermarks(db, [conversation.id]).get(conversation.id, {})
             return (
-                _message_summary(existing, current_user.id, watermarks),
+                _message_summary_for_viewer(db, existing, current_user.id, watermarks),
                 list(watermarks),
                 False,
             )
@@ -673,7 +792,7 @@ def send_message(
             if existing is not None:
                 watermarks = _watermarks(db, [conversation.id]).get(conversation.id, {})
                 return (
-                    _message_summary(existing, current_user.id, watermarks),
+                    _message_summary_for_viewer(db, existing, current_user.id, watermarks),
                     list(watermarks),
                     False,
                 )
@@ -685,7 +804,7 @@ def send_message(
     message.sender = current_user
     watermarks = _watermarks(db, [conversation.id]).get(conversation.id, {})
     participant_ids = list(watermarks)
-    return _message_summary(message, current_user.id, watermarks), participant_ids, True
+    return _message_summary_for_viewer(db, message, current_user.id, watermarks), participant_ids, True
 
 
 def mark_conversation_delivered(
@@ -817,10 +936,14 @@ def recover_messages(
     has_more = len(rows) > limit
     page = rows[:limit]
     watermarks = _watermarks(db, [conversation.id]).get(conversation.id, {})
+    nicknames = _conversation_nicknames(db, current_user.id, conversation.id)
     latest_id = page[-1].id if page else after_id
     return (
         MessageRecoveryPage(
-            items=[_message_summary(message, current_user.id, watermarks) for message in page],
+            items=[
+                _message_summary(message, current_user.id, watermarks, nicknames)
+                for message in page
+            ],
             has_more=has_more,
             latest_id=latest_id,
         ),
@@ -917,7 +1040,7 @@ def delete_message(
         db.commit()
         db.refresh(message)
     watermarks = _watermarks(db, [conversation.id]).get(conversation.id, {})
-    return _message_summary(message, current_user.id, watermarks)
+    return _message_summary_for_viewer(db, message, current_user.id, watermarks)
 
 
 def add_reaction(
@@ -938,7 +1061,7 @@ def add_reaction(
             db.rollback()
     db.refresh(message)
     watermarks = _watermarks(db, [conversation.id]).get(conversation.id, {})
-    return _message_summary(message, current_user.id, watermarks)
+    return _message_summary_for_viewer(db, message, current_user.id, watermarks)
 
 
 def remove_reaction(
@@ -954,7 +1077,7 @@ def remove_reaction(
         db.commit()
         db.refresh(message)
     watermarks = _watermarks(db, [conversation.id]).get(conversation.id, {})
-    return _message_summary(message, current_user.id, watermarks)
+    return _message_summary_for_viewer(db, message, current_user.id, watermarks)
 
 
 def forward_message(
@@ -1017,7 +1140,7 @@ def forward_message(
     db.refresh(message)
     message.sender = current_user
     watermarks = _watermarks(db, [conversation.id]).get(conversation.id, {})
-    return _message_summary(message, current_user.id, watermarks), list(watermarks)
+    return _message_summary_for_viewer(db, message, current_user.id, watermarks), list(watermarks)
 
 
 def mark_conversation_unread(

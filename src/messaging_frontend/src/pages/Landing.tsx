@@ -5,11 +5,10 @@ import {
   ArrowUpRight,
   AtSign,
   ChevronDown,
-  Compass,
   Facebook,
   Instagram,
-  MapPin,
   MessageCircle,
+  Music2,
   Users,
   WalletCards,
   Youtube,
@@ -30,12 +29,12 @@ const FEATURES = [
     art: "chat",
   },
   {
-    icon: Compass,
-    label: "Discover",
-    title: "South Africa, worth discovering",
-    copy: "Places, events, food, weekend ideas and hidden gems. Curated, not endless.",
-    tint: "clay",
-    art: "discover",
+    icon: Music2,
+    label: "Pass the Aux",
+    title: "One song. One person. Every day.",
+    copy: "Take turns sharing a song with your crew, react to every pick, and keep the week's soundtrack in one place.",
+    tint: "aux",
+    art: "aux",
   },
   {
     icon: WalletCards,
@@ -49,7 +48,7 @@ const FEATURES = [
     icon: Users,
     label: "Crew",
     title: "Your crew, kept close",
-    copy: "Plans, a shared pot, photos, chat and one song a day, with the people you actually see.",
+    copy: "Plans, a shared pot, photos and chat, with the people you actually see.",
     tint: "rose",
     art: "people",
   },
@@ -82,19 +81,19 @@ function FeatureArt({ kind }: { kind: FeatureArtKind }) {
       </div>
     );
   }
-  if (kind === "discover") {
+  if (kind === "aux") {
     return (
-      <div className="feature-art is-discover">
-        <div className="feature-art-photos">
-          <figure className="feature-art-photo feature-art-photo-main">
-            <img src="/landing/coast-town.jpg" alt="" />
-          </figure>
-          <figure className="feature-art-photo feature-art-photo-side">
-            <img src="/landing/food-market.jpg" alt="" />
-          </figure>
-          <figure className="feature-art-photo feature-art-photo-side">
-            <img src="/landing/roadtrip.jpg" alt="" />
-          </figure>
+      <div className="feature-art is-aux">
+        <img className="feature-art-aux-photo" src="/aux-trumpet.jpg" alt="" />
+        <span className="feature-art-aux-shade" aria-hidden="true" />
+        <div className="feature-art-aux-overlay">
+          <span className="feature-art-kicker">Today's aux</span>
+          <strong>Ungukuphila</strong>
+          <small>Xoli Mncwango · 14 minutes ago</small>
+          <div className="feature-art-aux-reactions">
+            <span>🔥 4</span>
+            <span>💜 3</span>
+          </div>
         </div>
       </div>
     );
@@ -135,55 +134,12 @@ function FeatureArt({ kind }: { kind: FeatureArtKind }) {
   );
 }
 
-const DISCOVER_CARDS = [
-  {
-    number: "1",
-    category: "Hidden gem",
-    title: "The Owl House",
-    place: "Nieu-Bethesda",
-    tone: "forest",
-    icon: "spiral",
-  },
-  {
-    number: "2",
-    category: "This week",
-    title: "First Thursdays",
-    place: "Cape Town",
-    tone: "clay",
-    icon: "sun",
-  },
-  {
-    number: "3",
-    category: "Weekend",
-    title: "Tsitsikamma Forest",
-    place: "Garden Route",
-    tone: "cream",
-    icon: "arch",
-  },
+const AUX_WEEK = [
+  { day: "Mon", title: "Pure", name: "SIENNA SPIRO", tone: "clay" },
+  { day: "Tue", title: "Waya Waya", name: "Mashelela", tone: "sage" },
+  { day: "Wed", title: "Check Please", name: "Cardi B", tone: "sand" },
+  { day: "Thu", title: "Ungukuphila", name: "Xoli Mncwango", tone: "aux" },
 ] as const;
-
-function DiscoverIcon({ kind }: { kind: (typeof DISCOVER_CARDS)[number]["icon"] }) {
-  if (kind === "spiral") {
-    return (
-      <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
-        <path d="M32 12c-11 0-20 9-20 20s9 20 20 20 20-9 20-20-7-15-14-15-13 5.5-13 13 4.5 9 8 9 6-2.5 6-6-2-4.5-4-4.5" />
-      </svg>
-    );
-  }
-  if (kind === "sun") {
-    return (
-      <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
-        <circle cx="32" cy="32" r="8" />
-        <path d="M32 10v8M32 46v8M10 32h8M46 32h8M16.5 16.5l5.7 5.7M41.8 41.8l5.7 5.7M47.5 16.5l-5.7 5.7M22.2 41.8l-5.7 5.7" />
-      </svg>
-    );
-  }
-  return (
-    <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
-      <path d="M18 50V32a14 14 0 0 1 28 0v18M18 50h28M24 50V34M40 50V34M12 56h40" />
-    </svg>
-  );
-}
 
 
 const HERO_CHATS = [
@@ -194,7 +150,7 @@ const HERO_CHATS = [
 
 const SHOWCASE = [
   { number: "1", label: "Messaging", copy: "Group chats, inside jokes and plans that actually happen.", tone: "messages", image: "/landing/hero-friends.jpg" },
-  { number: "2", label: "Nearby", copy: "A short list of places and things worth leaving the house for.", tone: "discover", image: "/landing/coast-town.jpg" },
+  { number: "2", label: "Pass the Aux", copy: "One song a day, passed around the people you actually see.", tone: "aux", image: "/aux-bg.jpg" },
   { number: "3", label: "Clear", copy: "What came in, what went out, and what is left for the month.", tone: "wallet", image: "/landing/wallet-plan.jpg" },
   { number: "4", label: "Crew", copy: "Plans, a shared pot, photos and chat. Your people in one private place.", tone: "people", image: "/landing/sparklers.jpg" },
 ] as const;
@@ -217,7 +173,6 @@ function Landing({ initialAuth }: { initialAuth?: AuthMode }) {
   const [chatIndex, setChatIndex] = useState(0);
   const [activeFeature, setActiveFeature] = useState<number | null>(null);
   const [activeShowcase, setActiveShowcase] = useState(0);
-  const discoverRef = useRef<HTMLDivElement | null>(null);
   const craftRef = useRef<HTMLElement | null>(null);
 
   const chat = HERO_CHATS[chatIndex];
@@ -242,37 +197,6 @@ function Landing({ initialAuth }: { initialAuth?: AuthMode }) {
     return () => window.clearInterval(id);
   }, []);
 
-
-  useEffect(() => {
-    const node = discoverRef.current;
-    if (!node) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      node.style.setProperty("--discover-align", "1");
-      return;
-    }
-
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      const rect = node.getBoundingClientRect();
-      const start = window.innerHeight * 1.05;
-      const end = window.innerHeight * 0.45;
-      const progress = Math.min(1, Math.max(0, (start - rect.top) / (start - end)));
-      node.style.setProperty("--discover-align", progress.toFixed(3));
-    };
-    const onScroll = () => {
-      if (!frame) frame = window.requestAnimationFrame(update);
-    };
-
-    update();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-    };
-  }, []);
 
   useEffect(() => {
     const node = craftRef.current;
@@ -311,7 +235,7 @@ function Landing({ initialAuth }: { initialAuth?: AuthMode }) {
 
   const openAuth = (mode: AuthMode) => {
     if (currentUser) {
-      navigate("/dashboard");
+      navigate("/crews");
       return;
     }
     setAuth(mode);
@@ -335,7 +259,7 @@ function Landing({ initialAuth }: { initialAuth?: AuthMode }) {
           </Link>
           <div className="landing-nav-actions">
             {currentUser ? (
-              <Link to="/dashboard" className="landing-btn landing-btn-small">Open Engage</Link>
+              <Link to="/crews" className="landing-btn landing-btn-small">Open Engage</Link>
             ) : (
               <button type="button" className="landing-btn landing-btn-small" onClick={() => openAuth("login")}>
                 Log in
@@ -350,18 +274,18 @@ function Landing({ initialAuth }: { initialAuth?: AuthMode }) {
           <div className="landing-hero">
             <div className="landing-hero-copy">
               <h1 className="landing-hero-title">
-                Talk. Discover.<br />
+                Talk. Listen.<br />
                 Live closer.<br />
                 Made for here.
               </h1>
               <p className="landing-lede">
-                A private place to talk, discover what is around you, and keep your money
-                in view. Built for the way South Africans actually live.
+                A private place to talk, pass the aux, and keep your money in view.
+                Built for the way South Africans actually live.
               </p>
               <div className="landing-actions landing-hero-ctas">
                 {currentUser ? (
-                  <Link to="/dashboard" className="landing-btn landing-btn-cream">
-                    Open your dashboard <ArrowRight className="h-4 w-4" />
+                  <Link to="/crews" className="landing-btn landing-btn-cream">
+                    Open your crews <ArrowRight className="h-4 w-4" />
                   </Link>
                 ) : (
                   <button type="button" className="landing-btn landing-btn-cream" onClick={() => openAuth("register")}>
@@ -412,7 +336,7 @@ function Landing({ initialAuth }: { initialAuth?: AuthMode }) {
         <section className="landing-features" id="features">
           <div className="landing-features-head">
             <h2>Everything you need to <em>feel closer.</em></h2>
-            <p>Messaging, discovery, money and your crew, brought together without the noise.</p>
+            <p>Messaging, the daily aux, money and your crew, brought together without the noise.</p>
           </div>
           <div className="landing-features-rail">
             {FEATURES.map((feature, index) => {
@@ -451,25 +375,53 @@ function Landing({ initialAuth }: { initialAuth?: AuthMode }) {
           </div>
         </section>
 
-        <section className="landing-discover" id="discover">
-          <div className="landing-discover-head">
-            <h2>Find something <em>worth your time.</em></h2>
-            <p>Curated places, events and hidden gems across South Africa.</p>
-          </div>
-          <div className="landing-discover-grid" ref={discoverRef}>
-            {DISCOVER_CARDS.map((card) => (
-              <article className={`landing-discover-card is-${card.tone}`} key={card.title}>
-                <div className="landing-discover-card-top">
-                  <span className="landing-discover-icon"><DiscoverIcon kind={card.icon} /></span>
-                  <span className="landing-discover-number">{card.number}</span>
+        <section className="landing-aux" id="aux">
+          <div className="landing-aux-inner">
+            <div className="landing-aux-copy">
+              <p className="landing-aux-kicker"><Music2 className="h-4 w-4" /> Pass the Aux</p>
+              <h2>One song.<br /><em>One person.</em><br />Every day.</h2>
+              <p className="landing-aux-lede">
+                Take turns passing the aux around your crew. Share what you are playing,
+                react to everyone else's pick, and keep the week's soundtrack in one place.
+              </p>
+              <button
+                type="button"
+                className="landing-aux-cta"
+                onClick={() => (currentUser ? navigate("/crews") : openAuth("register"))}
+              >
+                Start a crew <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="landing-aux-stage">
+              <article className="landing-aux-today">
+                <img src="/aux-turntable.jpg" alt="" />
+                <span className="landing-aux-shade" aria-hidden="true" />
+                <div className="landing-aux-today-copy">
+                  <p className="landing-aux-song">Ungukuphila</p>
+                  <p className="landing-aux-artist">Xoli Mncwango <span>·</span> 14 minutes ago</p>
+                  <div className="landing-aux-reactions">
+                    <span>🔥 4</span>
+                    <span>💜 3</span>
+                    <span>👏 2</span>
+                  </div>
                 </div>
-                <div className="landing-discover-card-body">
-                  <h3>{card.title}</h3>
-                  <p>{card.category}</p>
-                  <span className="landing-discover-place"><MapPin className="h-3 w-3" /> {card.place}</span>
+                <div className="landing-aux-next">
+                  <span>Next up</span>
+                  <strong>Mawande</strong>
                 </div>
               </article>
-            ))}
+
+              <ol className="landing-aux-week" aria-label="This week's aux">
+                {AUX_WEEK.map((track) => (
+                  <li className={`landing-aux-day is-${track.tone}`} key={track.day}>
+                    <span className="landing-aux-day-label">{track.day}</span>
+                    <strong>{track.title}</strong>
+                    <small>{track.name}</small>
+                  </li>
+                ))}
+              </ol>
+            </div>
           </div>
         </section>
 
@@ -630,8 +582,8 @@ function Landing({ initialAuth }: { initialAuth?: AuthMode }) {
                 <span>Engage</span>
               </Link>
               {currentUser ? (
-                <Link to="/dashboard" className="landing-footer-cta">
-                  Open your dashboard <ArrowRight className="h-4 w-4" />
+                <Link to="/crews" className="landing-footer-cta">
+                  Open your crews <ArrowRight className="h-4 w-4" />
                 </Link>
               ) : (
                 <button type="button" className="landing-footer-cta" onClick={() => openAuth("register")}>
@@ -643,7 +595,7 @@ function Landing({ initialAuth }: { initialAuth?: AuthMode }) {
             <nav className="landing-footer-col" aria-label="What we do">
               <p>What we do</p>
               <a href="#features">Features</a>
-              <a href="#discover">Discover</a>
+              <a href="#aux">Pass the Aux</a>
               <a href="#wallet">Wallet</a>
               <a href="mailto:hello@engage.app?subject=Engage%20for%20business">For business</a>
             </nav>
@@ -660,7 +612,7 @@ function Landing({ initialAuth }: { initialAuth?: AuthMode }) {
               <p>Use Engage</p>
               <button type="button" onClick={() => openAuth("login")}>Log in</button>
               <button type="button" onClick={() => openAuth("register")}>Create an account</button>
-              <Link to={currentUser ? "/dashboard" : "/login"}>Dashboard</Link>
+              <Link to={currentUser ? "/crews" : "/login"}>Crews</Link>
               <Link to={currentUser ? "/settings" : "/login"}>Settings</Link>
             </nav>
 

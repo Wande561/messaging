@@ -2,10 +2,9 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 
-MessageContent = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
 GroupTitle = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 
 
@@ -39,9 +38,21 @@ class SendMessageRequest(BaseModel):
     def require_content_or_attachment(self):
         if not self.content.strip() and not self.attachment_ids:
             raise ValueError("Message must contain text or at least one attachment")
-        if len(self.content) > 4000:
-            raise ValueError("Message content is too long")
         return self
+
+
+class ContactNameRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    nickname: str | None = Field(default=None, max_length=80)
+
+    @field_validator("nickname")
+    @classmethod
+    def normalize_nickname(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip()
+        return normalized or None
 
 
 class MarkReadRequest(BaseModel):
@@ -78,6 +89,7 @@ class ParticipantSummary(BaseModel):
     id: UUID
     username: str
     display_name: str
+    nickname: str | None = None
     avatar_url: str | None
     status: str
     is_online: bool = False

@@ -150,6 +150,7 @@ export interface ConversationParticipant {
   id: string;
   username: string;
   display_name: string;
+  nickname?: string | null;
   avatar_url: string | null;
   status: string;
   is_online: boolean;
@@ -342,6 +343,12 @@ export const renameGroup = (conversationId: string, title: string) =>
     method: "PATCH",
     body: JSON.stringify({ title }),
   });
+
+export const setConversationContactName = (conversationId: string, nickname: string | null) =>
+  apiRequest<Conversation>(
+    `/api/conversations/${encodeURIComponent(conversationId)}/contact-name`,
+    { method: "PATCH", body: JSON.stringify({ nickname }) },
+  );
 
 export const addGroupParticipants = (conversationId: string, userIds: string[]) =>
   apiRequest<Conversation>(
@@ -556,32 +563,8 @@ export type RealtimeEvent =
     });
 
 /* ---------------------------------------------------------------------------
-   Engage Discover, dashboard and wallet
+   Engage dashboard and wallet
    ------------------------------------------------------------------------- */
-
-export interface DiscoveryItem {
-  id: string;
-  category: string;
-  title: string;
-  subtitle: string;
-  city: string;
-  province: string;
-  summary: string;
-  description: string;
-  emoji: string;
-  tags: string[];
-  url: string | null;
-  price: string | null;
-  date: string | null;
-  featured: boolean;
-  saved: boolean;
-}
-
-export interface DiscoveryCategory {
-  id: string;
-  label: string;
-  blurb: string;
-}
 
 export interface WalletTransaction {
   id: string;
@@ -666,6 +649,7 @@ export interface CrewSummary {
   description: string | null;
   emoji: string;
   color: string;
+  avatar_url?: string | null;
   member_count: number;
   role: "owner" | "member" | string;
   conversation_id: string | null;
@@ -816,7 +800,6 @@ export interface DashboardData {
   sections: string[];
   available_sections: Array<{ id: string; label: string; description: string }>;
   wallet: WalletSummary;
-  discover: DiscoveryItem[];
   crews: CrewSummary[];
   aux: AuxToday | null;
   progress: {
@@ -824,38 +807,9 @@ export interface DashboardData {
     budget_spent_cents: number;
     saved_cents: number;
     goals_target_cents: number;
-    saved_count: number;
     active_goal: WalletGoal | null;
   };
-  explore: DiscoveryItem[];
-  saved_ids: string[];
 }
-
-export const getDiscovery = (params: { category?: string; q?: string; city?: string } = {}) => {
-  const search = new URLSearchParams();
-  if (params.category && params.category !== "all") search.set("category", params.category);
-  if (params.q) search.set("q", params.q);
-  if (params.city) search.set("city", params.city);
-  const query = search.toString();
-  return apiRequest<{
-    items: DiscoveryItem[];
-    categories: DiscoveryCategory[];
-    cities: string[];
-    saved_ids: string[];
-  }>(`/api/discover${query ? `?${query}` : ""}`);
-};
-
-export const saveItem = (itemId: string, kind: "discovery" = "discovery") =>
-  apiRequest<{ item_id: string; kind: string; saved: boolean }>("/api/saved-items", {
-    method: "POST",
-    body: JSON.stringify({ item_id: itemId, kind }),
-  });
-
-export const unsaveItem = (itemId: string, kind: "discovery" = "discovery") =>
-  apiRequest<{ item_id: string; kind: string; saved: boolean }>(
-    `/api/saved-items/${kind}/${encodeURIComponent(itemId)}`,
-    { method: "DELETE" },
-  );
 
 export const getDashboard = () => apiRequest<DashboardData>("/api/dashboard");
 
@@ -967,6 +921,7 @@ export const createCrew = (payload: {
   description?: string | null;
   emoji?: string;
   color?: string;
+  avatar_attachment_id?: string | null;
   member_ids?: string[];
 }) =>
   apiRequest<CrewDetail>("/api/crews", {
@@ -976,7 +931,7 @@ export const createCrew = (payload: {
 
 export const updateCrew = (
   crewId: string,
-  payload: { name?: string; description?: string | null; emoji?: string; color?: string },
+  payload: { name?: string; description?: string | null; emoji?: string; color?: string; avatar_attachment_id?: string | null },
 ) =>
   apiRequest<CrewDetail>(`/api/crews/${encodeURIComponent(crewId)}`, {
     method: "PATCH",
@@ -1217,10 +1172,18 @@ export const viewStatus = (statusId: string) =>
     method: "POST",
   });
 
-export type StatusAudience = "conversations" | "only_me";
-export const getStatusSettings = () => apiRequest<{ audience: StatusAudience }>("/api/statuses/settings");
-export const updateStatusSettings = (audience: StatusAudience) =>
-  apiRequest<{ audience: StatusAudience }>("/api/statuses/settings", { method: "PUT", body: JSON.stringify({ audience }) });
+export type StatusAudience = "conversations" | "exclude" | "only_share_with";
+export interface StatusSettings {
+  audience: StatusAudience;
+  excluded_user_ids: string[];
+  shared_with_user_ids: string[];
+}
+export const getStatusSettings = () => apiRequest<StatusSettings>("/api/statuses/settings");
+export const updateStatusSettings = (settings: StatusSettings) =>
+  apiRequest<StatusSettings>("/api/statuses/settings", {
+    method: "PUT",
+    body: JSON.stringify(settings),
+  });
 
 export interface StatusViewerInfo {
   id: string;

@@ -169,15 +169,11 @@ describe("presentation helpers", () => {
     expect(initials("engage")).toBe("E");
   });
 
-  it("formats last-seen labels", () => {
+  it("formats last-seen labels with the clock time", () => {
     const now = new Date("2026-06-10T12:00:00Z");
-    expect(formatLastSeen(null, now)).toBe("Offline");
-    expect(formatLastSeen("2026-06-10T11:59:40Z", now)).toBe("Last seen just now");
-    expect(formatLastSeen("2026-06-10T11:45:00Z", now)).toBe("Last seen 15m ago");
-    expect(formatLastSeen("2026-06-10T09:00:00Z", now)).toBe("Last seen 3h ago");
-    expect(formatLastSeen("2026-06-09T12:00:00Z", now)).toBe("Last seen yesterday");
-    expect(formatLastSeen("2026-06-01T12:00:00Z", now)).toMatch(/^Last seen /);
+    expect(formatLastSeen(null, now)).toBe("Last seen unavailable");
+    expect(formatLastSeen("2026-06-10T11:45:00Z", now)).toMatch(/^Last seen at /);
     expect(presenceLabel(true, null, now)).toBe("Online");
-    expect(presenceLabel(false, "2026-06-10T11:45:00Z", now)).toBe("Last seen 15m ago");
+    expect(presenceLabel(false, "2026-06-10T11:45:00Z", now)).toMatch(/^Last seen at /);
   });
 });

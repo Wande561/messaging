@@ -11,6 +11,7 @@ from app.models import (
     Attachment,
     ConversationParticipant,
     Status,
+    StatusAudienceContact,
     StatusView,
     User,
     UserBlock,
@@ -19,6 +20,7 @@ from app.schemas.status import (
     StatusCreateRequest,
     StatusGroupResponse,
     StatusResponse,
+    StatusSettings,
 )
 
 STATUS_BG_COLORS = ("#153b2b", "#b15f3f", "#1f4d4a", "#121513", "#d6a53c", "#2456e6")
@@ -30,7 +32,7 @@ def _utc(value: datetime) -> datetime:
     return value.replace(tzinfo=UTC) if value.tzinfo is None else value
 
 
-def audience_ids(db: Session, user_id: UUID) -> set[UUID]:
+def conversation_contact_ids(db: Session, user_id: UUID) -> set[UUID]:
     rows = db.execute(
         select(ConversationParticipant.conversation_id).where(
             ConversationParticipant.user_id == user_id
@@ -62,8 +64,27 @@ def audience_ids(db: Session, user_id: UUID) -> set[UUID]:
     return others - blocked
 
 
+def audience_ids(db: Session, user_id: UUID) -> set[UUID]:
+    contacts = conversation_contact_ids(db, user_id)
+    user = db.get(User, user_id)
+    if user is None or not contacts:
+        return set()
+    rules = db.execute(
+        select(StatusAudienceContact.contact_id).where(
+            StatusAudienceContact.owner_id == user_id,
+            StatusAudienceContact.audience == user.status_audience,
+        )
+    ).scalars().all()
+    selected = set(rules)
+    if user.status_audience == "exclude":
+        return contacts - selected
+    if user.status_audience == "only_share_with":
+        return contacts & selected
+    return contacts
+
+
 def shares_conversation(db: Session, first_id: UUID, second_id: UUID) -> bool:
-    return second_id in audience_ids(db, first_id)
+    return second_id in conversation_contact_ids(db, first_id)
 
 
 def can_view_status(db: Session, viewer_id: UUID, item: Status) -> bool:
@@ -72,7 +93,7 @@ def can_view_status(db: Session, viewer_id: UUID, item: Status) -> bool:
     if _utc(item.expires_at) <= datetime.now(UTC):
         return False
     author = db.get(User, item.user_id)
-    return author is not None and author.status_audience == "conversations" and shares_conversation(db, viewer_id, item.user_id)
+    return author is not None and viewer_id in audience_ids(db, item.user_id)
 
 
 def _view_count(db: Session, status_id: UUID) -> int:
@@ -124,12 +145,15 @@ def _active_statuses(db: Session, user_ids: list[UUID]) -> list[Status]:
 
 
 def feed(db: Session, viewer_id: UUID) -> list[StatusGroupResponse]:
-    audience = audience_ids(db, viewer_id)
+    audience = conversation_contact_ids(db, viewer_id)
     items = _active_statuses(db, sorted(audience, key=str))
     grouped: dict[UUID, list[Status]] = {}
+    visibility_by_author: dict[UUID, set[UUID]] = {}
     for item in items:
         author = db.get(User, item.user_id)
-        if author is not None and author.status_audience == "conversations":
+        if item.user_id not in visibility_by_author:
+            visibility_by_author[item.user_id] = audience_ids(db, item.user_id)
+        if author is not None and viewer_id in visibility_by_author[item.user_id]:
             grouped.setdefault(item.user_id, []).append(item)
     # Order groups by their most recent status, newest first.
     ordered_users = sorted(
@@ -150,6 +174,61 @@ def feed(db: Session, viewer_id: UUID) -> list[StatusGroupResponse]:
             )
         )
     return groups
+
+
+def status_settings(db: Session, user: User) -> StatusSettings:
+    rules = db.execute(
+        select(StatusAudienceContact.contact_id, StatusAudienceContact.audience).where(
+            StatusAudienceContact.owner_id == user.id
+        )
+    ).all()
+    return StatusSettings(
+        audience=(
+            user.status_audience
+            if user.status_audience in {"conversations", "exclude", "only_share_with"}
+            else "conversations"
+        ),
+        excluded_user_ids=[contact_id for contact_id, audience in rules if audience == "exclude"],
+        shared_with_user_ids=[
+            contact_id for contact_id, audience in rules if audience == "only_share_with"
+        ],
+    )
+
+
+def update_status_settings(
+    db: Session, user: User, settings: StatusSettings
+) -> StatusSettings:
+    contacts = conversation_contact_ids(db, user.id)
+    excluded = set(settings.excluded_user_ids)
+    shared = set(settings.shared_with_user_ids)
+    if not excluded.issubset(contacts) or not shared.issubset(contacts):
+        raise HTTPException(
+            status_code=http_status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Status audience can only include people you share a conversation with",
+        )
+
+    db.execute(
+        StatusAudienceContact.__table__.delete().where(
+            StatusAudienceContact.owner_id == user.id
+        )
+    )
+    user.status_audience = settings.audience
+    db.add_all(
+        [
+            StatusAudienceContact(owner_id=user.id, contact_id=contact_id, audience="exclude")
+            for contact_id in excluded
+        ]
+        + [
+            StatusAudienceContact(
+                owner_id=user.id,
+                contact_id=contact_id,
+                audience="only_share_with",
+            )
+            for contact_id in shared
+        ]
+    )
+    db.commit()
+    return status_settings(db, user)
 
 
 def my_statuses(db: Session, user_id: UUID) -> list[StatusResponse]:

@@ -7,10 +7,13 @@ import {
   MoreVertical,
   Pin,
   PinOff,
+  Pencil,
   Settings2,
   MailOpen,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,6 +33,7 @@ import {
   clearConversationHistory,
   markConversationUnread,
   setConversationFlag,
+  setConversationContactName,
   type Conversation,
 } from "@/lib/api";
 
@@ -47,6 +51,9 @@ export function ConversationMenu({
   onCleared: (conversation: Conversation) => void;
 }) {
   const [clearOpen, setClearOpen] = useState(false);
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [nickname, setNickname] = useState("");
+  const [renameError, setRenameError] = useState("");
   const [busy, setBusy] = useState(false);
 
   const toggle = async (flag: "mute" | "archive" | "pin") => {
@@ -74,6 +81,23 @@ export function ConversationMenu({
     try {
       onCleared(await clearConversationHistory(conversation.id));
       setClearOpen(false);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveContactName = async () => {
+    setBusy(true);
+    setRenameError("");
+    try {
+      const updated = await setConversationContactName(
+        conversation.id,
+        nickname.trim() || null,
+      );
+      onUpdated(updated);
+      setRenameOpen(false);
+    } catch (error) {
+      setRenameError(error instanceof Error ? error.message : "Unable to rename contact.");
     } finally {
       setBusy(false);
     }
@@ -123,6 +147,17 @@ export function ConversationMenu({
           <DropdownMenuItem onClick={() => void markUnread()}>
             <MailOpen className="mr-2 h-4 w-4" /> Mark unread
           </DropdownMenuItem>
+          {conversation.kind === "direct" && conversation.other_participant && (
+            <DropdownMenuItem
+              onSelect={() => {
+                setNickname(conversation.other_participant?.nickname ?? "");
+                setRenameError("");
+                setRenameOpen(true);
+              }}
+            >
+              <Pencil className="mr-2 h-4 w-4" /> Rename contact
+            </DropdownMenuItem>
+          )}
           {conversation.kind === "group" && (
             <>
               <DropdownMenuSeparator />
@@ -137,6 +172,36 @@ export function ConversationMenu({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+
+      <Dialog open={renameOpen} onOpenChange={setRenameOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Rename contact</DialogTitle>
+            <DialogDescription>
+              This name is only visible to you. Leave it blank to use their profile name.
+            </DialogDescription>
+          </DialogHeader>
+          <Input
+            autoFocus
+            value={nickname}
+            onChange={(event) => setNickname(event.target.value)}
+            placeholder={conversation.other_participant?.display_name || "Contact name"}
+            maxLength={80}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") void saveContactName();
+            }}
+          />
+          {renameError && <p role="alert" className="text-sm text-red-600">{renameError}</p>}
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setRenameOpen(false)} disabled={busy}>
+              Cancel
+            </Button>
+            <Button onClick={() => void saveContactName()} disabled={busy}>
+              {busy ? "Saving…" : "Save"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog open={clearOpen} onOpenChange={setClearOpen}>
         <AlertDialogContent>

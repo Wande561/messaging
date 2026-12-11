@@ -64,6 +64,7 @@ import type {
 import {
   applyIncomingMessage,
   applyStatusSnapshot,
+  contactName,
   conversationHandle,
   conversationName,
   conversationPreview,
@@ -353,6 +354,18 @@ function Messages() {
     setAttachmentError("");
   };
 
+  const showConversationList = useCallback(() => {
+    requestRef.current += 1;
+    setActiveId(null);
+    setActiveConversation(null);
+    setMessages([]);
+    setPageInfo(null);
+    setLoadingMessages(false);
+    setShowSidebar(true);
+    setTypingUsers({});
+    setError("");
+  }, []);
+
   const handleFileSelected = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? []);
     event.target.value = "";
@@ -441,21 +454,29 @@ function Messages() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const items = await refreshConversations();
+      await refreshConversations();
       if (cancelled) return;
       setLoadingConversations(false);
-      const requested = searchParams.get("c");
-      if (requested) {
-        await selectConversation(requested);
-      } else if (items.length > 0 && !isMobile) {
-        await selectConversation(items[0].id);
-      }
     })();
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const requestedConversationId = searchParams.get("c");
+  useEffect(() => {
+    if (requestedConversationId) {
+      void selectConversation(requestedConversationId);
+    } else {
+      showConversationList();
+    }
+  }, [requestedConversationId, selectConversation, showConversationList]);
+
+  useEffect(() => {
+    window.addEventListener("engage:show-conversation-list", showConversationList);
+    return () => window.removeEventListener("engage:show-conversation-list", showConversationList);
+  }, [showConversationList]);
 
   useEffect(() => {
     const previousTitle = document.title;
@@ -1228,7 +1249,7 @@ function Messages() {
             {replyTo && (
               <div className="mb-2 flex items-start gap-2 rounded-lg border-l-2 border-blue-400 bg-blue-50 p-2 text-xs text-blue-700">
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold">Replying to {replyTo.sender.display_name}</p>
+                  <p className="font-semibold">Replying to {contactName(replyTo.sender)}</p>
                   <p className="line-clamp-2">{replyTo.content || "Attachment"}</p>
                 </div>
                 <button type="button" onClick={() => setReplyTo(null)} aria-label="Cancel reply">
@@ -1307,7 +1328,6 @@ function Messages() {
                 }}
                 placeholder={activeConversation.can_send ? "Write a message…" : "Messaging unavailable"}
                 rows={1}
-                maxLength={4000}
                 disabled={!activeConversation.can_send}
                 className="max-h-32 min-h-10 flex-1 resize-none border-blue-200 bg-blue-50"
               />
@@ -1325,10 +1345,9 @@ function Messages() {
                 <Send className="h-4 w-4" />
               </Button>
             </div>
-            <div className="mt-1 flex items-center justify-between text-[11px] text-blue-400">
-              <span>{sendingAnywhere ? "Sending message…" : "Enter to send, Shift+Enter for a new line"}</span>
-              <span>{draft.length}/4000</span>
-            </div>
+            {sendingAnywhere && (
+              <p className="mt-1 text-[11px] text-blue-400">Sending message…</p>
+            )}
           </div>
         </>
       ) : (
@@ -1336,7 +1355,7 @@ function Messages() {
           <div className="chat-welcome-icon"><MessageSquare className="h-9 w-9" /></div>
           <h2 className="text-xl font-semibold text-blue-900">Your messages</h2>
           <p className="mt-2 max-w-sm text-sm text-blue-500">
-            Select a conversation, or discover someone new to start chatting.
+            Select a conversation, or find someone new to start chatting.
           </p>
 
         </div>

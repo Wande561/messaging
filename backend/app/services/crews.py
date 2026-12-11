@@ -109,6 +109,11 @@ def _summary(db: Session, crew: Crew, member: CrewMember) -> CrewSummaryResponse
         description=crew.description,
         emoji=crew.emoji,
         color=crew.color,
+        avatar_url=(
+            f"/api/attachments/{crew.avatar_attachment_id}"
+            if crew.avatar_attachment_id
+            else None
+        ),
         member_count=_count_members(db, crew.id),
         role=member.role,
         conversation_id=crew.conversation_id,
@@ -147,6 +152,20 @@ def create_crew(db: Session, user: User, payload: CrewCreateRequest) -> CrewDeta
     if len(users) != len(member_ids):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="One or more members were not found")
 
+    avatar_attachment = None
+    if payload.avatar_attachment_id is not None:
+        avatar_attachment = db.get(Attachment, payload.avatar_attachment_id)
+        if (
+            avatar_attachment is None
+            or avatar_attachment.uploader_id != user.id
+            or avatar_attachment.message_id is not None
+            or avatar_attachment.kind != "image"
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="That crew picture is not available",
+            )
+
     conversation = Conversation(kind="group", title=payload.name.strip())
     db.add(conversation)
     db.flush()
@@ -158,6 +177,7 @@ def create_crew(db: Session, user: User, payload: CrewCreateRequest) -> CrewDeta
         description=(payload.description or "").strip() or None,
         emoji=payload.emoji or "🫂",
         color=payload.color or "sage",
+        avatar_attachment_id=avatar_attachment.id if avatar_attachment else None,
         created_by=user.id,
         conversation_id=conversation.id,
     )
@@ -192,6 +212,19 @@ def update_crew(db: Session, crew_id: UUID, user_id: UUID, payload: CrewUpdateRe
         crew.emoji = payload.emoji
     if payload.color is not None:
         crew.color = payload.color
+    if payload.avatar_attachment_id is not None:
+        attachment = db.get(Attachment, payload.avatar_attachment_id)
+        if (
+            attachment is None
+            or attachment.uploader_id != user_id
+            or attachment.message_id is not None
+            or attachment.kind != "image"
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="That crew picture is not available",
+            )
+        crew.avatar_attachment_id = attachment.id
     db.commit()
     return crew_detail(db, crew_id, user_id)
 

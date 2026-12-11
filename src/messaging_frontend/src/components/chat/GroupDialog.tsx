@@ -20,7 +20,7 @@ import {
   type Conversation,
   type UserSearchResult,
 } from "@/lib/api";
-import { initials } from "@/lib/chat";
+import { contactName, initials } from "@/lib/chat";
 
 export function GroupDialog({
   conversation,
@@ -177,12 +177,12 @@ export function GroupDialog({
                   <Avatar className="h-9 w-9">
                     <AvatarImage src={mediaUrl(person.avatar_url)} />
                     <AvatarFallback className="bg-blue-100 text-blue-900">
-                      {initials(person.display_name)}
+                      {initials(contactName(person))}
                     </AvatarFallback>
                   </Avatar>
                   <div className="min-w-0 flex-1">
                     <p className="flex items-center gap-1 truncate text-sm font-medium text-blue-900">
-                      {person.display_name}
+                      {contactName(person)}
                       {person.id === currentUserId && (
                         <span className="text-xs text-blue-400">(you)</span>
                       )}
@@ -199,7 +199,7 @@ export function GroupDialog({
                       className="text-red-500"
                       disabled={busy}
                       onClick={() => void removeMember(person.id)}
-                      aria-label={`Remove ${person.display_name}`}
+                      aria-label={`Remove ${contactName(person)}`}
                     >
                       <UserMinus className="h-4 w-4" />
                     </Button>

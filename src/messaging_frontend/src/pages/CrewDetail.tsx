@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
   CalendarDays,
@@ -7,7 +7,9 @@ import {
   Disc3,
   ImagePlus,
   ListChecks,
+  MessageSquare,
   Music2,
+  MoreVertical,
   PiggyBank,
   Plus,
   Send,
@@ -19,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { AppNav } from "@/components/AppNav";
+import { useRealtime } from "@/hooks/useRealtime";
 import {
   addCrewBucketItem,
   addCrewMember,
@@ -39,6 +42,8 @@ import {
   getCrewRecap,
   getCrewReel,
   getCrewTraditions,
+  getConversationMessages,
+  sendConversationMessage,
   mediaUrl,
   reactCrewAux,
   rsvpCrewPlan,
@@ -61,6 +66,8 @@ import type {
   CrewReelItem,
   CrewTradition,
   UserSearchResult,
+  ChatMessage,
+  RealtimeEvent,
 } from "@/lib/api";
 import {
   formatDate,
@@ -69,16 +76,18 @@ import {
   parseZAR,
 } from "@/lib/engage";
 
-type Tab = "home" | "plans" | "pot" | "reel" | "chat" | "recap" | "life";
+function initials(value: string) {
+  return value.split(/\s+/).map((part) => part[0] ?? "").join("").slice(0, 2).toUpperCase();
+}
 
-const TABS: Array<{ id: Tab; label: string }> = [
-  { id: "home", label: "Home" },
-  { id: "plans", label: "Plans" },
-  { id: "pot", label: "Pot" },
-  { id: "reel", label: "Reel" },
-  { id: "chat", label: "Chat" },
-  { id: "recap", label: "Recap" },
-  { id: "life", label: "Crew life" },
+type Tab = "home" | "plans" | "pot" | "aux" | "reel" | "chat" | "recap" | "life";
+
+const QUICK_SECTIONS: Array<{ label: string; tab: Tab }> = [
+  { label: "Plans", tab: "plans" },
+  { label: "Pot", tab: "pot" },
+  { label: "Pass the Aux", tab: "aux" },
+  { label: "Reel", tab: "reel" },
+  { label: "Crew life", tab: "life" },
 ];
 
 function formatDateTime(value: string | null) {
@@ -162,7 +171,7 @@ function AuxCard({
       <div className="crew-aux-head">
         <div>
           <p className="dash-eyebrow">Pass the Aux</p>
-          <h2>One song a day.</h2>
+          <h2>Daily song</h2>
         </div>
         <span className="crew-aux-meta">
           <Music2 className="h-3.5 w-3.5" />
@@ -205,9 +214,9 @@ function AuxCard({
       ) : aux.is_my_turn ? (
         <form className="aux-share" onSubmit={share}>
           <div className="aux-share-copy">
-            <span className="aux-turn-badge">The aux is yours</span>
-            <h3>What are we playing today?</h3>
-            <p>Pick one song. The crew gets it for the whole day.</p>
+            <span className="aux-turn-badge">Your turn</span>
+            <h3>Add today&apos;s song</h3>
+            <p>Choose one song for the crew today.</p>
           </div>
           <div className="aux-share-fields">
             <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Song title" maxLength={160} aria-label="Song title" />
@@ -223,8 +232,8 @@ function AuxCard({
         <div className="aux-waiting">
           <span className="aux-waiting-icon"><Music2 className="h-6 w-6" /></span>
           <div>
-            <h3>{aux.turn_user_name ?? "Someone"} has the aux today.</h3>
-            <p>One song, one turn. Check back tomorrow for yours.</p>
+            <h3>{aux.turn_user_name ?? "Someone"} added today&apos;s song.</h3>
+            <p>You can add the next song when it&apos;s your turn.</p>
           </div>
         </div>
       )}
@@ -255,7 +264,7 @@ function AuxCard({
       {aux.month_playlist.length > 0 && (
         <details className="aux-month">
           <summary>
-            <span><Sparkles className="h-3.5 w-3.5" /> Soundtrack of us</span>
+            <span><Sparkles className="h-3.5 w-3.5" /> Songs this month</span>
             <small>{aux.month_playlist.length} {aux.month_playlist.length === 1 ? "song" : "songs"}</small>
           </summary>
           {aux.month_artists.length > 0 && <p className="aux-month-artists">{aux.month_artists.join(" · ")}</p>}
@@ -335,7 +344,7 @@ function InviteDialog({
     <div className="engage-modal-backdrop" role="presentation" onClick={onClose}>
       <div className="engage-modal crew-dialog" role="dialog" aria-modal="true" aria-label="Invite someone" onClick={(event) => event.stopPropagation()}>
         <div className="engage-modal-head">
-          <div><p className="dash-eyebrow">Crew</p><h2>Add someone.</h2></div>
+          <div><p className="dash-eyebrow">Crew</p><h2>Invite people</h2></div>
           <button type="button" onClick={onClose} aria-label="Close"><X className="h-4 w-4" /></button>
         </div>
         <label className="crew-search">
@@ -352,7 +361,7 @@ function InviteDialog({
               <Plus className="h-3.5 w-3.5" />
             </button>
           ))}
-          {query.trim().length >= 2 && results.length === 0 && <p className="crew-muted">No one found yet.</p>}
+          {query.trim().length >= 2 && results.length === 0 && <p className="crew-muted">No matches.</p>}
         </div>
         {error && <p className="crew-error">{error}</p>}
       </div>
@@ -360,9 +369,148 @@ function InviteDialog({
   );
 }
 
+function CrewConversationPreview({ conversationId }: { conversationId: string | null }) {
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [loading, setLoading] = useState(Boolean(conversationId));
+  const [error, setError] = useState("");
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  const messageListRef = useRef<HTMLDivElement>(null);
+
+  const addOrUpdateMessage = (incoming: ChatMessage) => {
+    setMessages((current) => [
+      ...current.filter((message) => message.id !== incoming.id),
+      incoming,
+    ].sort((left, right) => Date.parse(left.created_at) - Date.parse(right.created_at)).slice(-30));
+  };
+
+  const handleRealtime = (event: RealtimeEvent) => {
+    if (!conversationId || !("conversation_id" in event) || event.conversation_id !== conversationId) return;
+    if (event.type === "message.new" || event.type === "message.acknowledged" || event.type === "message.reaction") {
+      addOrUpdateMessage(event.message);
+    } else if (event.type === "message.deleted") {
+      setMessages((current) => current.map((message) => message.id === event.message_id
+        ? { ...message, is_deleted: true, content: "", attachments: [] }
+        : message));
+    }
+  };
+
+  const { connected, send: sendRealtime } = useRealtime({ enabled: Boolean(conversationId), onEvent: handleRealtime });
+  const sendRealtimeRef = useRef(sendRealtime);
+  sendRealtimeRef.current = sendRealtime;
+
+  useEffect(() => {
+    if (connected && conversationId) {
+      sendRealtimeRef.current({ type: "conversation.join", conversation_id: conversationId });
+    }
+  }, [connected, conversationId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!conversationId) {
+      setMessages([]);
+      setLoading(false);
+      setError("");
+      setDraft("");
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+    setMessages([]);
+    getConversationMessages(conversationId, { limit: 30 })
+      .then((page) => {
+        if (cancelled) return;
+        const recent = [...page.items]
+          .sort((left, right) => Date.parse(left.created_at) - Date.parse(right.created_at))
+          .slice(-30);
+        setMessages(recent);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : "Unable to load messages.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [conversationId]);
+
+  useEffect(() => {
+    messageListRef.current?.scrollTo({ top: messageListRef.current.scrollHeight, behavior: "smooth" });
+  }, [messages]);
+
+  const submitMessage = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const content = draft.trim();
+    if (!conversationId || !content || sending) return;
+    setSending(true);
+    setError("");
+    try {
+      const message = await sendConversationMessage(conversationId, content, crypto.randomUUID());
+      addOrUpdateMessage(message);
+      setDraft("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Message could not be sent.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const messageTime = (value: string) => new Date(value).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit" });
+
+  return (
+    <section className="crew-panel crew-home-conversation">
+      <header className="crew-panel-head crew-conversation-head">
+        <h2>Conversation</h2>
+      </header>
+      {loading ? (
+        <p className="crew-muted">Loading messages…</p>
+      ) : !conversationId ? (
+        <div className="crew-conversation-empty"><MessageSquare className="h-5 w-5" /><p>No conversation is linked to this crew.</p></div>
+      ) : (
+        <>
+          <div className="crew-conversation-messages" ref={messageListRef} aria-live="polite">
+            {messages.length === 0 ? (
+              <div className="crew-conversation-empty"><MessageSquare className="h-5 w-5" /><p>No messages yet. Start the conversation.</p></div>
+            ) : messages.map((message) => {
+              const attachmentText = message.attachments.some((attachment) => attachment.kind === "image") ? "Shared a photo" : "Shared a file";
+              const content = message.is_deleted ? "Message deleted" : message.content.trim() || (message.attachments.length ? attachmentText : "Message");
+              return (
+                <article key={message.id} className={`crew-conversation-message ${message.is_mine ? "is-mine" : ""}`}>
+                  {!message.is_mine && <div className="crew-conversation-meta"><strong>{message.sender.display_name}</strong></div>}
+                  <p>{content}</p>
+                  <time className="crew-conversation-time">{messageTime(message.created_at)}</time>
+                </article>
+              );
+            })}
+          </div>
+          {error && <p className="crew-error crew-conversation-error">{error}</p>}
+          <form className="crew-conversation-composer" onSubmit={submitMessage}>
+            <textarea
+              aria-label="Write a message"
+              placeholder="Write a message"
+              rows={2}
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              disabled={sending}
+            />
+            <button type="submit" aria-label="Send message" disabled={!draft.trim() || sending}>
+              <Send className="h-4 w-4" />
+            </button>
+          </form>
+        </>
+      )}
+    </section>
+  );
+}
+
 function CrewDetailPage() {
   const { crewId = "" } = useParams();
   const [params, setParams] = useSearchParams();
+  const sectionMenuRef = useRef<HTMLDetailsElement>(null);
   const tab = (params.get("tab") as Tab) || "home";
 
   const [crew, setCrew] = useState<CrewDetail | null>(null);
@@ -378,6 +526,26 @@ function CrewDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [inviting, setInviting] = useState(false);
+
+  useEffect(() => {
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      const menu = sectionMenuRef.current;
+      if (menu?.open && event.target instanceof Node && !menu.contains(event.target)) {
+        menu.open = false;
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && sectionMenuRef.current?.open) {
+        sectionMenuRef.current.open = false;
+      }
+    };
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -449,7 +617,7 @@ function CrewDetailPage() {
         <main className="crews-shell">
           <div className="crews-empty">
             <Users className="h-7 w-7" />
-            <h3>We could not open this crew.</h3>
+            <h3>Unable to load crew</h3>
             <p>{error || "It may have been removed."}</p>
             <Link className="dash-primary" to="/crews"><ChevronLeft className="h-4 w-4" /> Back to crews</Link>
           </div>
@@ -461,44 +629,49 @@ function CrewDetailPage() {
   return (
     <div className="crews-page">
       <AppNav />
-      <main className="crews-shell crew-detail-shell">
-        <Link to="/crews" className="crew-back"><ChevronLeft className="h-3.5 w-3.5" /> All crews</Link>
+      <main className={`crews-shell crew-detail-shell ${tab === "home" ? "crew-chat-shell" : ""}`}>
+        <div className="crew-detail-topline">
+          <Link to="/crews" className="crew-back"><ChevronLeft className="h-3.5 w-3.5" /> All crews</Link>
+          <details ref={sectionMenuRef} className="crew-section-menu">
+            <summary aria-label="More crew sections" title="More crew sections"><MoreVertical className="h-5 w-5" /></summary>
+            <div className="crew-section-menu-list">
+              {crew.role === "owner" && (
+                <button type="button" onClick={() => {
+                  setInviting(true);
+                  if (sectionMenuRef.current) sectionMenuRef.current.open = false;
+                }}>Invite people</button>
+              )}
+              {QUICK_SECTIONS.map((section) => (
+                <button
+                  type="button"
+                  key={section.label}
+                  className={tab === section.tab ? "is-current" : ""}
+                  onClick={(event) => {
+                    setTab(section.tab);
+                    if (sectionMenuRef.current) sectionMenuRef.current.open = false;
+                  }}
+                >
+                  {section.label}
+                </button>
+              ))}
+            </div>
+          </details>
+        </div>
 
-        <header className={`crew-header dash-tint-${crew.color}`}>
-          <span className="crew-header-emoji">{crew.emoji}</span>
+        <header className="crew-header">
+          <span className="crew-header-emoji">
+            {crew.avatar_url ? <img src={mediaUrl(crew.avatar_url)} alt="" /> : initials(crew.name)}
+          </span>
           <div className="crew-header-copy">
-            <p className="dash-eyebrow">Crew / {crew.member_count} people</p>
             <h1>{crew.name}</h1>
-            <p>{crew.description ?? "A private space for your people."}</p>
-          </div>
-          <div className="crew-header-actions">
-            {crew.role === "owner" && (
-              <button type="button" className="dash-customise" onClick={() => setInviting(true)}>
-                <Plus className="h-4 w-4" /> Invite
-              </button>
-            )}
-            {crew.conversation_id && (
-              <Link className="dash-primary" to={`/chat?c=${crew.conversation_id}`}>
-                <Send className="h-4 w-4" /> Crew chat
-              </Link>
-            )}
+            <p className="crew-header-description">{crew.description?.trim() || ""}</p>
           </div>
         </header>
 
-        <nav className="crew-tabs" aria-label="Crew sections">
-          {TABS.map((entry) => (
-            <button type="button" key={entry.id} className={tab === entry.id ? "is-active" : ""} onClick={() => setTab(entry.id)}>
-              {entry.label}
-            </button>
-          ))}
-        </nav>
-
         {tab === "home" && (
           <div className="crew-home">
-            <AuxCard crewId={crewId} aux={aux} onChange={setAux} />
-            <div className="crew-home-side">
-              <section className="crew-panel">
-                <div className="crew-panel-head"><div><p className="dash-eyebrow">The crew</p><h2>Who is here.</h2></div><span>{crew.member_count}</span></div>
+            <div className="crew-home-layout">
+              <section className="crew-home-members">
                 <div className="crew-members">
                   {crew.members.map((member) => (
                     <div key={member.id} className="crew-member">
@@ -511,35 +684,24 @@ function CrewDetailPage() {
                   ))}
                 </div>
               </section>
-
-              {recap && (
-                <section className="crew-panel crew-recap-mini">
-                  <div className="crew-panel-head"><div><p className="dash-eyebrow">Recap</p><h2>{formatMonth(recap.month)}</h2></div><Trophy className="h-4 w-4" /></div>
-                  <div className="crew-recap-mini-grid">
-                    <div><strong>{recap.aux_songs}</strong><span>aux songs</span></div>
-                    <div><strong>{recap.plans}</strong><span>plans</span></div>
-                    <div><strong>{formatZAR(recap.pot_contributions_cents)}</strong><span>into the pot</span></div>
-                    <div><strong>{recap.milestones}</strong><span>milestones</span></div>
-                  </div>
-                  <button type="button" className="crew-link-button" onClick={() => setTab("life")}>See the full recap</button>
-                </section>
-              )}
+              <CrewConversationPreview conversationId={crew.conversation_id} />
             </div>
           </div>
         )}
 
+        {tab === "aux" && <AuxCard crewId={crewId} aux={aux} onChange={setAux} />}
         {tab === "plans" && <PlansTab crewId={crewId} plans={plans} setPlans={setPlans} />}
         {tab === "pot" && <PotTab crewId={crewId} pot={pot} setPot={setPot} />}
         {tab === "reel" && <ReelTab crewId={crewId} reel={reel} setReel={setReel} />}
         {tab === "chat" && (
           <section className="crew-panel crew-chat-panel">
             <span className="crew-chat-icon"><Send className="h-7 w-7" /></span>
-            <h2>The crew chat lives here.</h2>
-            <p>Messages, replies, photos and reactions stay in the same conversation as the rest of your crew.</p>
+            <h2>Crew chat</h2>
+            <p>Send messages and share photos with crew members.</p>
             {crew.conversation_id ? (
               <Link className="dash-primary" to={`/chat?c=${crew.conversation_id}`}><Send className="h-4 w-4" /> Open crew chat</Link>
             ) : (
-              <p className="crew-muted">This crew does not have a chat yet.</p>
+              <p className="crew-muted">No chat is set up for this crew.</p>
             )}
             <div className="crew-chat-people">
               {crew.members.map((member) => (
@@ -644,7 +806,7 @@ function PlansTab({
   return (
     <div className="crew-two-col">
       <section className="crew-panel">
-        <div className="crew-panel-head"><div><p className="dash-eyebrow">Plans</p><h2>Make it real.</h2></div><CalendarDays className="h-4 w-4" /></div>
+        <div className="crew-panel-head"><div><p className="dash-eyebrow">Plans</p><h2>Add a plan</h2></div><CalendarDays className="h-4 w-4" /></div>
         <form className="crew-form" onSubmit={create}>
           <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="What is the plan?" maxLength={120} />
           <input value={location} onChange={(event) => setLocation(event.target.value)} placeholder="Where?" maxLength={160} />
@@ -656,9 +818,9 @@ function PlansTab({
       </section>
 
       <section className="crew-panel">
-        <div className="crew-panel-head"><div><p className="dash-eyebrow">The plan</p><h2>Coming up.</h2></div><span>{plans.length}</span></div>
+        <div className="crew-panel-head"><div><p className="dash-eyebrow">Plans</p><h2>All plans</h2></div><span>{plans.length}</span></div>
         {plans.length === 0 ? (
-          <p className="crew-muted">No plans yet. Add the first one.</p>
+          <p className="crew-muted">No plans yet.</p>
         ) : (
           <div className="crew-list">
             {plans.map((plan) => (
@@ -728,46 +890,53 @@ function PotTab({
   };
 
   return (
-    <div className="crew-two-col">
-      <section className="crew-panel">
-        <div className="crew-panel-head"><div><p className="dash-eyebrow">The Pot</p><h2>Money, clearly kept.</h2></div><PiggyBank className="h-4 w-4" /></div>
-        {pot && (
-          <div className="pot-summary">
-            <div className="pot-balance"><span>Balance</span><strong>{formatZAR(pot.balance_cents)}</strong></div>
-            <div className="pot-split">
-              <div><span>In</span><strong>{formatZAR(pot.contributions_total_cents)}</strong></div>
-              <div><span>Out</span><strong>{formatZAR(pot.expenses_total_cents)}</strong></div>
-            </div>
+    <div className="crew-pot-page">
+      {pot && (
+        <section className="crew-panel pot-overview">
+          <div className="pot-overview-title"><p className="dash-eyebrow">Shared pot</p><h2>Current balance</h2><strong>{formatZAR(pot.balance_cents)}</strong></div>
+          <div className="pot-split">
+            <div><span>Contributions</span><strong>{formatZAR(pot.contributions_total_cents)}</strong></div>
+            <div><span>Expenses</span><strong>{formatZAR(pot.expenses_total_cents)}</strong></div>
           </div>
-        )}
-        <form className="crew-form" onSubmit={add}>
-          <div className="crew-segmented">
-            <button type="button" className={kind === "contribution" ? "is-active" : ""} onClick={() => setKind("contribution")}>Contribution</button>
-            <button type="button" className={kind === "expense" ? "is-active" : ""} onClick={() => setKind("expense")}>Expense</button>
-          </div>
-          <input value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="R250" aria-label="Amount" />
-          <input value={note} onChange={(event) => setNote(event.target.value)} placeholder="What is it for?" maxLength={160} />
-          <button type="submit" className="dash-primary" disabled={busy}><Plus className="h-4 w-4" /> {busy ? "Adding…" : `Add ${kind}`}</button>
-        </form>
-        {error && <p className="crew-error">{error}</p>}
-      </section>
+        </section>
+      )}
 
-      <section className="crew-panel">
-        <div className="crew-panel-head"><div><p className="dash-eyebrow">History</p><h2>Every cent, visible.</h2></div><span>{pot?.entries.length ?? 0}</span></div>
-        {!pot || pot.entries.length === 0 ? (
-          <p className="crew-muted">The pot is empty. Add the first contribution.</p>
-        ) : (
-          <div className="crew-list">
-            {pot.entries.map((entry) => (
-              <div key={entry.id} className="pot-row">
-                <span className={`pot-row-icon pot-row-${entry.kind}`}>{entry.kind === "contribution" ? "+" : "−"}</span>
-                <div><strong>{entry.note || (entry.kind === "contribution" ? "Contribution" : "Expense")}</strong><small>{entry.display_name} · {formatDate(entry.occurred_on)}</small></div>
-                <span className={`pot-row-amount pot-row-${entry.kind}`}>{entry.kind === "contribution" ? "+" : "−"}{formatZAR(entry.amount_cents)}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+      <div className="crew-two-col pot-content">
+        <section className="crew-panel">
+          <header className="crew-panel-head pot-section-head"><h2>Add transaction</h2></header>
+          <form className="crew-form pot-form" onSubmit={add}>
+            <div className="crew-segmented" role="group" aria-label="Transaction type">
+              <button type="button" aria-pressed={kind === "contribution"} className={kind === "contribution" ? "is-active" : ""} onClick={() => setKind("contribution")}>Contribution</button>
+              <button type="button" aria-pressed={kind === "expense"} className={kind === "expense" ? "is-active" : ""} onClick={() => setKind("expense")}>Expense</button>
+            </div>
+            <label className="pot-field"><span>Amount</span><input value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="R 0" aria-label="Amount" inputMode="decimal" /></label>
+            <label className="pot-field"><span>Note <small>Optional</small></span><input value={note} onChange={(event) => setNote(event.target.value)} placeholder="Add a note" aria-label="Note (optional)" maxLength={160} /></label>
+            <button type="submit" className="dash-primary" disabled={busy}><Plus className="h-4 w-4" /> {busy ? "Adding…" : `Add ${kind}`}</button>
+          </form>
+          {error && <p className="crew-error">{error}</p>}
+        </section>
+
+        <section className="crew-panel pot-history-panel">
+          <header className="crew-panel-head pot-section-head"><h2>Transactions</h2><span className="pot-count">{pot?.entries.length ?? 0}</span></header>
+          {!pot || pot.entries.length === 0 ? (
+            <div className="pot-empty">
+              <PiggyBank className="h-5 w-5" />
+              <strong>No transactions yet</strong>
+              <p>Contributions and expenses will appear here.</p>
+            </div>
+          ) : (
+            <div className="crew-list">
+              {pot.entries.map((entry) => (
+                <div key={entry.id} className="pot-row">
+                  <span className={`pot-row-icon pot-row-${entry.kind}`}>{entry.kind === "contribution" ? "+" : "−"}</span>
+                  <div><strong>{entry.note || (entry.kind === "contribution" ? "Contribution" : "Expense")}</strong><small>{entry.display_name} · {formatDate(entry.occurred_on)}</small></div>
+                  <span className={`pot-row-amount pot-row-${entry.kind}`}>{entry.kind === "contribution" ? "+" : "−"}{formatZAR(entry.amount_cents)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
@@ -814,9 +983,9 @@ function ReelTab({
   return (
     <div className="crew-reel">
       <section className="crew-panel">
-        <div className="crew-panel-head"><div><p className="dash-eyebrow">Reel</p><h2>Keep the good ones.</h2></div><ImagePlus className="h-4 w-4" /></div>
+        <div className="crew-panel-head"><div><p className="dash-eyebrow">Reel</p><h2>Photos and notes</h2></div><ImagePlus className="h-4 w-4" /></div>
         <form className="crew-form" onSubmit={post}>
-          <textarea value={text} onChange={(event) => setText(event.target.value)} placeholder="A moment worth remembering…" rows={3} maxLength={1000} />
+          <textarea value={text} onChange={(event) => setText(event.target.value)} placeholder="Add a caption or note" rows={3} maxLength={1000} />
           <label className="crew-file">
             <ImagePlus className="h-4 w-4" />
             {file ? file.name : "Add a photo"}
@@ -828,7 +997,7 @@ function ReelTab({
       </section>
 
       {reel.length === 0 ? (
-        <div className="crews-empty"><ImagePlus className="h-7 w-7" /><h3>The reel is waiting.</h3><p>Add the first photo or note from your crew.</p></div>
+        <div className="crews-empty"><ImagePlus className="h-7 w-7" /><h3>No photos or notes yet.</h3><p>Add a photo or note to the crew reel.</p></div>
       ) : (
         <div className="crew-reel-grid">
           {reel.map((item) => (
@@ -848,26 +1017,26 @@ function ReelTab({
 
 function RecapTab({ recap }: { recap: CrewRecap | null }) {
   if (!recap) {
-    return <div className="crews-empty"><Trophy className="h-7 w-7" /><h3>No recap yet.</h3><p>Once the crew has a few plans, songs and moments, the month will show up here.</p></div>;
+    return <div className="crews-empty"><Trophy className="h-7 w-7" /><h3>No recap yet.</h3><p>A recap appears after the crew has plans, songs, or reel posts.</p></div>;
   }
   const topArtists = recap.top_artists;
   return (
     <section className="crew-panel crew-recap">
       <div className="crew-panel-head">
-        <div><p className="dash-eyebrow">Recap</p><h2>{formatMonth(recap.month)} in review.</h2></div>
+        <div><p className="dash-eyebrow">Recap</p><h2>{formatMonth(recap.month)} recap</h2></div>
         <Trophy className="h-4 w-4" />
       </div>
       <div className="crew-recap-grid">
-        <div><strong>{recap.plans}</strong><span>plans made</span></div>
-        <div><strong>{recap.completed_plans}</strong><span>plans done</span></div>
-        <div><strong>{recap.aux_songs}</strong><span>aux songs</span></div>
-        <div><strong>{formatZAR(recap.pot_contributions_cents)}</strong><span>into the pot</span></div>
-        <div><strong>{recap.reel_items}</strong><span>reel moments</span></div>
+        <div><strong>{recap.plans}</strong><span>plans</span></div>
+        <div><strong>{recap.completed_plans}</strong><span>completed</span></div>
+        <div><strong>{recap.aux_songs}</strong><span>songs</span></div>
+        <div><strong>{formatZAR(recap.pot_contributions_cents)}</strong><span>contributed</span></div>
+        <div><strong>{recap.reel_items}</strong><span>photos and notes</span></div>
         <div><strong>{recap.milestones}</strong><span>milestones</span></div>
       </div>
-      {topArtists.length > 0 && <p className="aux-soundtrack"><Sparkles className="h-3.5 w-3.5" /> Soundtrack of us: {topArtists.join(" · ")}</p>}
+      {topArtists.length > 0 && <p className="aux-soundtrack"><Sparkles className="h-3.5 w-3.5" /> Top artists this month: {topArtists.join(" · ")}</p>}
       <p className="crew-muted crew-recap-note">
-        {recap.member_count} people, {recap.traditions} traditions, and one month of the small things that make a crew.
+        {recap.member_count} members · {recap.traditions} traditions
       </p>
     </section>
   );
@@ -1005,7 +1174,7 @@ function LifeTab({
     <div className="crew-life">
       <div className="crew-two-col">
         <section className="crew-panel">
-          <div className="crew-panel-head"><div><p className="dash-eyebrow">Bucket list</p><h2>Things to do together.</h2></div><ListChecks className="h-4 w-4" /></div>
+          <div className="crew-panel-head"><div><p className="dash-eyebrow">Bucket list</p><h2>Shared list</h2></div><ListChecks className="h-4 w-4" /></div>
           <form className="crew-inline-form" onSubmit={addBucket}>
             <input value={bucketTitle} onChange={(event) => setBucketTitle(event.target.value)} placeholder="Weekend in the berg" maxLength={160} />
             <button type="submit" className="dash-primary"><Plus className="h-4 w-4" /></button>
@@ -1025,7 +1194,7 @@ function LifeTab({
         </section>
 
         <section className="crew-panel">
-          <div className="crew-panel-head"><div><p className="dash-eyebrow">Polls</p><h2>Decide together.</h2></div><Vote className="h-4 w-4" /></div>
+          <div className="crew-panel-head"><div><p className="dash-eyebrow">Polls</p><h2>Crew polls</h2></div><Vote className="h-4 w-4" /></div>
           <form className="crew-form" onSubmit={addPoll}>
             <input value={pollQuestion} onChange={(event) => setPollQuestion(event.target.value)} placeholder="Where should we go next?" maxLength={160} />
             {pollOptions.map((option, index) => (
@@ -1060,7 +1229,7 @@ function LifeTab({
 
       <div className="crew-two-col">
         <section className="crew-panel">
-          <div className="crew-panel-head"><div><p className="dash-eyebrow">Milestones</p><h2>Worth marking.</h2></div><Trophy className="h-4 w-4" /></div>
+          <div className="crew-panel-head"><div><p className="dash-eyebrow">Milestones</p><h2>Crew milestones</h2></div><Trophy className="h-4 w-4" /></div>
           <form className="crew-form" onSubmit={addMilestone}>
             <input value={milestoneTitle} onChange={(event) => setMilestoneTitle(event.target.value)} placeholder="Five years of friendship" maxLength={120} />
             <input value={milestoneNote} onChange={(event) => setMilestoneNote(event.target.value)} placeholder="A note (optional)" maxLength={500} />
@@ -1079,7 +1248,7 @@ function LifeTab({
         </section>
 
         <section className="crew-panel">
-          <div className="crew-panel-head"><div><p className="dash-eyebrow">Traditions</p><h2>The things you always do.</h2></div><Sparkles className="h-4 w-4" /></div>
+          <div className="crew-panel-head"><div><p className="dash-eyebrow">Traditions</p><h2>Saved traditions</h2></div><Sparkles className="h-4 w-4" /></div>
           <form className="crew-form" onSubmit={addTradition}>
             <input value={traditionTitle} onChange={(event) => setTraditionTitle(event.target.value)} placeholder="Sunday lunch" maxLength={120} />
             <select value={traditionCadence} onChange={(event) => setTraditionCadence(event.target.value)} aria-label="Cadence">

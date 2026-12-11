@@ -9,9 +9,13 @@ export function initials(name: string) {
     .toUpperCase();
 }
 
+export function contactName(person: { display_name: string; nickname?: string | null }) {
+  return person.nickname?.trim() || person.display_name;
+}
+
 export function conversationName(conversation: Conversation) {
   if (conversation.kind === "group") return conversation.title || "Group conversation";
-  return conversation.other_participant?.display_name || "Conversation";
+  return conversation.other_participant ? contactName(conversation.other_participant) : "Conversation";
 }
 
 export function conversationHandle(conversation: Conversation) {
@@ -79,7 +83,7 @@ export function conversationPreview(conversation: Conversation) {
   const prefix = last.is_mine
     ? "You: "
     : conversation.kind === "group"
-      ? `${last.sender.display_name}: `
+      ? `${contactName(last.sender)}: `
       : "";
   return `${prefix}${last.content}`;
 }
@@ -90,10 +94,12 @@ export function matchesConversation(conversation: Conversation, term: string) {
   const haystack = [
     conversation.title,
     conversation.other_participant?.display_name,
+    conversation.other_participant?.nickname,
     conversation.other_participant?.username,
     conversationPreview(conversation),
     ...conversation.participants.flatMap((person) => [
       person.display_name,
+      person.nickname,
       person.username,
       `@${person.username}`,
     ]),
@@ -140,19 +146,14 @@ export function applyStatusSnapshot(
 export type { ConversationParticipant };
 
 export function formatLastSeen(value: string | null | undefined, now = new Date()) {
-  if (!value) return "Offline";
+  void now;
+  if (!value) return "Last seen unavailable";
   const seen = new Date(value);
-  if (Number.isNaN(seen.getTime())) return "Offline";
-  const seconds = Math.max(0, Math.floor((now.getTime() - seen.getTime()) / 1000));
-  if (seconds < 60) return "Last seen just now";
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `Last seen ${minutes}m ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `Last seen ${hours}h ago`;
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
-  if (seen.toDateString() === yesterday.toDateString()) return "Last seen yesterday";
-  return `Last seen ${seen.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
+  if (Number.isNaN(seen.getTime())) return "Last seen unavailable";
+  return `Last seen at ${seen.toLocaleTimeString(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+  })}`;
 }
 
 export function presenceLabel(

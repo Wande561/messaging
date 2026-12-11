@@ -22,6 +22,7 @@ class CrewSummaryResponse(BaseModel):
     description: str | None = None
     emoji: str
     color: str
+    avatar_url: str | None = None
     member_count: int
     role: str
     conversation_id: UUID | None = None
@@ -39,6 +40,7 @@ class CrewCreateRequest(BaseModel):
     description: str | None = Field(default=None, max_length=500)
     emoji: str = Field(default="🫂", max_length=12)
     color: str = Field(default="sage", max_length=20)
+    avatar_attachment_id: UUID | None = None
     member_ids: list[UUID] = Field(default_factory=list, max_length=30)
 
 
@@ -48,6 +50,7 @@ class CrewUpdateRequest(BaseModel):
     description: str | None = Field(default=None, max_length=500)
     emoji: str | None = Field(default=None, max_length=12)
     color: str | None = Field(default=None, max_length=20)
+    avatar_attachment_id: UUID | None = None
 
 
 class CrewMemberAddRequest(BaseModel):

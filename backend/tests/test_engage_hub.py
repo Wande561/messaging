@@ -4,52 +4,29 @@ from tests.test_auth import register_verified_user
 from tests.test_profiles import login
 
 
-def test_discover_dashboard_and_saved_items(client, fake_mailer):
+def test_dashboard_sections_and_preferences(client, fake_mailer):
     register_verified_user(client, fake_mailer)
     login(client)
-
-    discovery = client.get("/api/discover")
-    assert discovery.status_code == 200
-    body = discovery.json()
-    assert len(body["items"]) == 25
-    assert body["categories"][0]["id"] == "places"
-    assert body["cities"]
-
-    saved = client.post(
-        "/api/saved-items", json={"item_id": "table-mountain", "kind": "discovery"}
-    )
-    assert saved.status_code == 200
-    assert saved.json()["saved"] is True
 
     dashboard = client.get("/api/dashboard")
     assert dashboard.status_code == 200
     payload = dashboard.json()
-    assert payload["sections"] == [
-        "crews",
-        "aux",
-        "discover",
-        "progress",
-        "explore",
-    ]
-    assert [item["id"] for item in payload["discover"]] == [
-        "orlando-towers", "bourkes-luck-potholes", "drakensberg-amphitheatre"
-    ]
+    assert payload["sections"] == ["crews", "aux", "progress"]
     assert payload["crews"] == []
     assert payload["aux"] is None
-    assert payload["progress"]["saved_count"] == 1
 
     preferences = client.patch(
         "/api/dashboard/preferences",
-        json={"sections": ["crews", "discover", "progress"]},
+        json={"sections": ["crews", "progress"]},
     )
     assert preferences.status_code == 200
-    assert preferences.json()["sections"] == ["crews", "discover", "progress"]
+    assert preferences.json()["sections"] == ["crews", "progress"]
 
     assert client.get("/api/opportunities").status_code == 404
+    assert client.get("/api/discover").status_code == 404
     assert client.post(
-        "/api/saved-items", json={"item_id": "not-real", "kind": "discovery"}
+        "/api/saved-items", json={"item_id": "table-mountain", "kind": "discovery"}
     ).status_code == 404
-    assert client.delete("/api/saved-items/discovery/table-mountain").status_code == 200
 
 
 def test_wallet_crud_and_summary(client, fake_mailer):

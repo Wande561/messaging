@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { Check, Eye, ImagePlus, Plus, Settings2, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Camera, Check, ChevronDown, CircleDashed, ImagePlus, Pencil, Plus, Settings2, X } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AppNav } from "@/components/AppNav";
 import { StatusViewer } from "@/components/StatusViewer";
@@ -8,6 +8,7 @@ import {
   STATUS_BG_COLORS,
   createStatus,
   deleteStatus,
+  getConversations,
   getMyStatuses,
   getStatusFeed,
   getStatusViewers,
@@ -16,8 +17,10 @@ import {
   mediaUrl,
   uploadAttachment,
 } from "@/lib/api";
-import type { StatusAudience, StatusGroup, StatusItem, StatusViewerInfo } from "@/lib/api";
+import type { ConversationParticipant, StatusAudience, StatusGroup, StatusItem, StatusViewerInfo } from "@/lib/api";
 import { timeAgo } from "@/lib/engage";
+import { contactName } from "@/lib/chat";
+import { Input } from "@/components/ui/input";
 
 function initials(name: string) {
   return name
@@ -36,10 +39,27 @@ function Avatar({ name, src }: { name: string; src: string | null }) {
   );
 }
 
+function formatStatusTime(value: string) {
+  const date = new Date(value);
+  const time = date.toLocaleTimeString("en-ZA", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+  const today = new Date();
+  if (date.toDateString() === today.toDateString()) return `Today at ${time}`;
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  if (date.toDateString() === yesterday.toDateString()) return `Yesterday at ${time}`;
+  return `${date.toLocaleDateString("en-ZA", { day: "numeric", month: "short" })} at ${time}`;
+}
+
 function StatusPage() {
   const { currentUser } = useAuth();
+  const currentUserId = currentUser?.id;
   const [feed, setFeed] = useState<StatusGroup[]>([]);
   const [mine, setMine] = useState<StatusItem[]>([]);
+  const [ownStatusSeenIds, setOwnStatusSeenIds] = useState<Set<string> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -48,11 +68,18 @@ function StatusPage() {
   const [audience, setAudience] = useState<StatusAudience | null>(null);
   const [settingsBusy, setSettingsBusy] = useState(false);
   const [settingsError, setSettingsError] = useState("");
+  const [statusContacts, setStatusContacts] = useState<ConversationParticipant[]>([]);
+  const [excludedUserIds, setExcludedUserIds] = useState<string[]>([]);
+  const [sharedWithUserIds, setSharedWithUserIds] = useState<string[]>([]);
+  const [privacySearch, setPrivacySearch] = useState("");
   const [viewersFor, setViewersFor] = useState<StatusItem | null>(null);
   const [viewers, setViewers] = useState<StatusViewerInfo[]>([]);
   const [viewersLoading, setViewersLoading] = useState(false);
   const [viewersError, setViewersError] = useState("");
   const [viewer, setViewer] = useState<{ groups: StatusGroup[]; start: number } | null>(null);
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [recentOpen, setRecentOpen] = useState(true);
+  const [viewedOpen, setViewedOpen] = useState(true);
 
   const [kind, setKind] = useState<"photo" | "text">("photo");
   const [file, setFile] = useState<File | null>(null);
@@ -60,6 +87,19 @@ function StatusPage() {
   const [caption, setCaption] = useState("");
   const [text, setText] = useState("");
   const [bgColor, setBgColor] = useState<string>(STATUS_BG_COLORS[0]);
+
+  const visibleStatusContacts = useMemo(() => {
+    const term = privacySearch.trim().toLowerCase();
+    if (!term) return statusContacts;
+    return statusContacts.filter((person) =>
+      `${person.nickname ?? ""} ${person.display_name} ${person.username}`.toLowerCase().includes(term),
+    );
+  }, [privacySearch, statusContacts]);
+
+  const feedRows = feed.map((group, index) => ({ group, index }));
+  const recentFeed = feedRows.filter(({ group }) => !group.viewed_all);
+  const viewedFeed = feedRows.filter(({ group }) => group.viewed_all);
+  const hasNewOwnStatus = ownStatusSeenIds !== null && mine.some((status) => !ownStatusSeenIds.has(status.id));
 
   const load = useCallback(async () => {
     const [feedResult, mineResult] = await Promise.allSettled([getStatusFeed(), getMyStatuses()]);
@@ -74,6 +114,17 @@ function StatusPage() {
   }, [load]);
 
   useEffect(() => {
+    if (!currentUserId) return;
+    try {
+      const saved = localStorage.getItem(`engage:status:own-seen:${currentUserId}`);
+      const ids: unknown = saved ? JSON.parse(saved) : [];
+      setOwnStatusSeenIds(new Set(Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : []));
+    } catch {
+      setOwnStatusSeenIds(new Set());
+    }
+  }, [currentUserId]);
+
+  useEffect(() => {
     if (!file) {
       setPreview(null);
       return;
@@ -85,16 +136,60 @@ function StatusPage() {
 
   const openSettings = async () => {
     setSettingsOpen(true); setSettingsError(""); setSettingsBusy(true);
-    try { setAudience((await getStatusSettings()).audience); }
+    try {
+      const [settings, current, archived] = await Promise.all([
+        getStatusSettings(),
+        getConversations(false),
+        getConversations(true),
+      ]);
+      setAudience(settings.audience);
+      const contacts = new Map<string, ConversationParticipant>();
+      for (const conversation of [...current, ...archived]) {
+        for (const person of conversation.participants) {
+          if (person.id !== currentUser?.id) contacts.set(person.id, person);
+        }
+      }
+      const contactIds = new Set(contacts.keys());
+      setExcludedUserIds(settings.excluded_user_ids.filter((id) => contactIds.has(id)));
+      setSharedWithUserIds(settings.shared_with_user_ids.filter((id) => contactIds.has(id)));
+      setStatusContacts([...contacts.values()].sort((a, b) => contactName(a).localeCompare(contactName(b))));
+    }
     catch { setSettingsError("Unable to load status settings. Please try again."); }
     finally { setSettingsBusy(false); }
   };
 
-  const changeAudience = async (value: StatusAudience) => {
+  const saveAudience = async (
+    value: StatusAudience,
+    excluded = excludedUserIds,
+    sharedWith = sharedWithUserIds,
+  ) => {
     setSettingsBusy(true); setSettingsError("");
-    try { setAudience((await updateStatusSettings(value)).audience); }
+    try {
+      const saved = await updateStatusSettings({
+        audience: value,
+        excluded_user_ids: excluded,
+        shared_with_user_ids: sharedWith,
+      });
+      setAudience(saved.audience);
+      setExcludedUserIds(saved.excluded_user_ids);
+      setSharedWithUserIds(saved.shared_with_user_ids);
+    }
     catch { setSettingsError("Unable to save status settings. Please try again."); }
     finally { setSettingsBusy(false); }
+  };
+
+  const changeAudienceContact = (personId: string) => {
+    if (audience === "exclude") {
+      const next = excludedUserIds.includes(personId)
+        ? excludedUserIds.filter((id) => id !== personId)
+        : [...excludedUserIds, personId];
+      void saveAudience(audience, next, sharedWithUserIds);
+    } else if (audience === "only_share_with") {
+      const next = sharedWithUserIds.includes(personId)
+        ? sharedWithUserIds.filter((id) => id !== personId)
+        : [...sharedWithUserIds, personId];
+      void saveAudience(audience, excludedUserIds, next);
+    }
   };
 
   const openViewers = async (item: StatusItem) => {
@@ -132,6 +227,7 @@ function StatusPage() {
         setText("");
       }
       await load();
+      setComposerOpen(false);
       setNotice("Status posted. It disappears after 24 hours.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to post your status.");
@@ -146,6 +242,7 @@ function StatusPage() {
     try {
       await deleteStatus(statusId);
       await load();
+      setViewer(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to delete this status.");
     } finally {
@@ -154,7 +251,15 @@ function StatusPage() {
   };
 
   const openMine = () => {
-    if (!currentUser) return;
+    if (!currentUser || mine.length === 0) return;
+    const seenIds = new Set(mine.map((status) => status.id));
+    setOwnStatusSeenIds(seenIds);
+    try {
+      localStorage.setItem(`engage:status:own-seen:${currentUser.id}`, JSON.stringify([...seenIds]));
+    } catch { /* Keep the current session usable if storage is unavailable. */ }
+    const oldestFirst = [...mine].sort(
+      (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
+    );
     setViewer({
       groups: [
         {
@@ -163,203 +268,210 @@ function StatusPage() {
           display_name: currentUser.display_name,
           avatar_url: currentUser.avatar_url,
           viewed_all: false,
-          statuses: mine,
+          statuses: oldestFirst,
         },
       ],
       start: 0,
     });
   };
 
+  const renderStatusRows = (rows: Array<{ group: StatusGroup; index: number }>) => (
+    <div className="status-contact-list">
+      {rows.map(({ group, index }) => {
+        const latest = group.statuses[group.statuses.length - 1];
+        return (
+          <button
+            key={group.user_id}
+            type="button"
+            className="status-person-row"
+            onClick={() => setViewer({ groups: feed, start: index })}
+          >
+            <span className={`status-ring ${group.viewed_all ? "is-viewed" : ""}`}>
+              <Avatar name={group.display_name} src={group.avatar_url} />
+            </span>
+            <span className="status-person-copy">
+              <strong>{group.display_name}</strong>
+              {latest && <small>{formatStatusTime(latest.created_at)}</small>}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+
   return (
     <div className="status-page">
       <AppNav />
       <main className="status-shell">
-        <header className="status-hero">
-          <div className="status-title-row"><h1>Status</h1><button type="button" className="status-settings-button" onClick={() => void openSettings()}><Settings2 size={17} /> Status settings</button></div>
-          <p>Photos and notes from the people you talk to. Everything here disappears after 24 hours.</p>
-        </header>
-
-        {error && <p className="status-error" role="alert">{error}</p>}
-        {notice && <p className="status-notice"><Check className="h-4 w-4" /> {notice}</p>}
-
         <div className="status-layout">
-          <div className="status-column">
-            <form className="status-composer" onSubmit={post}>
-              <h2>Share a status</h2>
-              <p className="status-composer-help">Share a photo or a note for 24 hours.</p>
-              <div className="status-segments" role="tablist" aria-label="Status type">
-                <button
-                  type="button"
-                  className={kind === "photo" ? "is-active" : ""}
-                  onClick={() => setKind("photo")}
-                >
-                  <ImagePlus className="h-4 w-4" /> Photo
-                </button>
-                <button
-                  type="button"
-                  className={kind === "text" ? "is-active" : ""}
-                  onClick={() => setKind("text")}
-                >
-                  Text
-                </button>
-              </div>
-
-              {kind === "photo" ? (
-                <>
-                  <label className={`status-photo-drop ${preview ? "has-preview" : ""}`}>
-                    {preview ? (
-                      <img src={preview} alt="" />
-                    ) : (
-                      <>
-                        <ImagePlus className="h-7 w-7" />
-                        <span>Choose a photo</span>
-                      </>
-                    )}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-                    />
-                  </label>
-                  <input
-                    className="status-input"
-                    value={caption}
-                    onChange={(event) => setCaption(event.target.value)}
-                    placeholder="Add a caption (optional)"
-                    maxLength={500}
-                  />
-                </>
-              ) : (
-                <>
-                  <div className="status-text-preview" style={{ background: bgColor }}>
-                    <p>{text.trim() || "Your words here"}</p>
-                  </div>
-                  <textarea
-                    className="status-input"
-                    value={text}
-                    onChange={(event) => setText(event.target.value)}
-                    placeholder="Write a status..."
-                    maxLength={280}
-                    rows={3}
-                  />
-                  <div className="status-swatches" aria-label="Background colour">
-                    {STATUS_BG_COLORS.map((color) => (
-                      <button
-                        key={color}
-                        type="button"
-                        className={color === bgColor ? "is-active" : ""}
-                        style={{ background: color }}
-                        onClick={() => setBgColor(color)}
-                        aria-label={`Background ${color}`}
-                      />
-                    ))}
-                  </div>
-                  <p className="status-counter">{text.length}/280</p>
-                </>
-              )}
-
-              <button type="submit" className="status-post" disabled={busy}>
-                <Plus className="h-4 w-4" /> {busy ? "Posting..." : "Post status"}
+          <aside className="status-contacts">
+            <div className="status-contacts-title">
+              <h1>Status</h1>
+              <button type="button" className="status-settings-button" onClick={() => void openSettings()} aria-label="Status settings" title="Status settings">
+                <Settings2 size={18} />
               </button>
-            </form>
+            </div>
+            {error && <p className="status-error" role="alert">{error}</p>}
+            {notice && <p className="status-notice"><Check className="h-4 w-4" /> {notice}</p>}
 
-            <section className="status-mine">
-              <h2>Your status</h2>
-              {mine.length === 0 ? (
-                <p className="status-muted">Nothing posted yet. Your status shows here for 24 hours.</p>
-              ) : (
-                mine.map((status) => (
-                  <div key={status.id} className="status-mine-row">
-                    <button
-                      type="button"
-                      className="status-mine-thumb"
-                      style={status.kind === "text" ? { background: status.bg_color } : undefined}
-                      onClick={openMine}
-                      aria-label="View your status"
-                    >
-                      {status.kind === "photo" && status.image_url ? (
-                        <img src={mediaUrl(status.image_url) ?? undefined} alt="" />
-                      ) : (
-                        <span>{(status.text ?? "").slice(0, 42)}</span>
-                      )}
-                    </button>
-                    <div className="status-mine-meta">
-                      <strong>{status.kind === "photo" ? status.caption || "Photo status" : status.text}</strong>
-                      <small>{timeAgo(status.created_at)}</small>
-                      <button type="button" className="status-viewers-link" onClick={() => void openViewers(status)}><Eye className="h-3.5 w-3.5" /> {status.view_count} {status.view_count === 1 ? "view" : "views"}</button>
-                    </div>
-                    <button
-                      type="button"
-                      className="status-mine-delete"
-                      onClick={() => void removeStatus(status.id)}
-                      disabled={busy}
-                      aria-label="Delete status"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                ))
-              )}
-            </section>
-          </div>
+            <div className="status-my-entry">
+              <button
+                type="button"
+                className="status-person-row status-my-row"
+                onClick={() => {
+                  if (mine.length) openMine();
+                  else { setKind("photo"); setComposerOpen(true); }
+                }}
+              >
+                <span className={`status-ring status-ring-self is-mine ${mine.length ? "has-status" : ""} ${hasNewOwnStatus ? "is-new" : "is-viewed"}`}>
+                  <Avatar name={currentUser?.display_name ?? "You"} src={currentUser?.avatar_url ?? null} />
+                </span>
+                <span className="status-person-copy">
+                  <strong>My status</strong>
+                  <small>{mine.length ? `${mine.length} update${mine.length === 1 ? "" : "s"}` : "Click to add status update"}</small>
+                </span>
+              </button>
+              <button
+                type="button"
+                className="status-mine-add"
+                onClick={() => { setKind("photo"); setComposerOpen(true); }}
+                aria-label="Add a status"
+                title="Add a status"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+            </div>
 
-          <section className="status-feed">
-            <h2>From your people</h2>
-            {loading ? (
-              <p className="status-muted">Loading status...</p>
-            ) : feed.length === 0 ? (
-              <div className="status-feed-empty">
-                <p>No statuses yet.</p>
-                <span>When someone you talk to posts a status, it shows up here for 24 hours.</span>
+            <div className="status-feed-sections">
+              <section className="status-feed-section">
+                <div className="status-section-heading">
+                  <h2 className="status-recent-heading">Recent updates</h2>
+                  <button
+                    type="button"
+                    className="status-section-toggle"
+                    aria-expanded={recentOpen}
+                    aria-controls="recent-status-updates"
+                    aria-label={`${recentOpen ? "Collapse" : "Expand"} recent updates`}
+                    onClick={() => setRecentOpen((open) => !open)}
+                  >
+                    <ChevronDown className={recentOpen ? "is-open" : ""} size={17} />
+                  </button>
+                </div>
+                <div id="recent-status-updates" className="status-section-content" hidden={!recentOpen}>
+                  {loading ? (
+                    <p className="status-muted status-sidebar-note">Loading statuses…</p>
+                  ) : recentFeed.length ? (
+                    renderStatusRows(recentFeed)
+                  ) : (
+                    <p className="status-muted status-sidebar-note">No recent updates.</p>
+                  )}
+                </div>
+              </section>
+              <section className="status-feed-section">
+                <div className="status-section-heading">
+                  <h2 className="status-recent-heading">Viewed updates</h2>
+                  <button
+                    type="button"
+                    className="status-section-toggle"
+                    aria-expanded={viewedOpen}
+                    aria-controls="viewed-status-updates"
+                    aria-label={`${viewedOpen ? "Collapse" : "Expand"} viewed updates`}
+                    onClick={() => setViewedOpen((open) => !open)}
+                  >
+                    <ChevronDown className={viewedOpen ? "is-open" : ""} size={17} />
+                  </button>
+                </div>
+                <div id="viewed-status-updates" className="status-section-content" hidden={!viewedOpen}>
+                  {loading ? null : viewedFeed.length ? (
+                    renderStatusRows(viewedFeed)
+                  ) : (
+                    <p className="status-muted status-sidebar-note">No viewed updates.</p>
+                  )}
+                </div>
+              </section>
+            </div>
+          </aside>
+
+          <section className="status-main">
+            <div className="status-main-empty">
+              <CircleDashed className="status-main-icon" />
+              <h2>Share statuses</h2>
+              <p>{mine.length ? "Select My status to view your updates." : "Share photos and text updates that disappear after 24 hours."}</p>
+              <div className="status-create-actions">
+                <button type="button" onClick={() => { setKind("text"); setComposerOpen(true); }}>
+                  <Pencil className="h-4 w-4" /> Text status
+                </button>
+                <button type="button" onClick={() => { setKind("photo"); setComposerOpen(true); }}>
+                  <Camera className="h-4 w-4" /> Photo or video
+                </button>
               </div>
-            ) : (
-              <div className="status-feed-grid">
-                {feed.map((group, groupIndex) => {
-                  const latest = group.statuses[group.statuses.length - 1];
-                  return (
-                    <button
-                      key={group.user_id}
-                      type="button"
-                      className="status-feed-card"
-                      onClick={() => setViewer({ groups: feed, start: groupIndex })}
-                    >
-                      <span
-                        className="status-feed-preview"
-                        style={latest.kind === "text" ? { background: latest.bg_color } : undefined}
-                      >
-                        {latest.kind === "photo" && latest.image_url ? (
-                          <img src={mediaUrl(latest.image_url) ?? undefined} alt="" />
-                        ) : (
-                          <span className="status-feed-text">{latest.text}</span>
-                        )}
-                      </span>
-                      <span className="status-feed-head">
-                        <span className={`status-ring ${group.viewed_all ? "is-viewed" : ""}`}>
-                          <Avatar name={group.display_name} src={group.avatar_url} />
-                        </span>
-                        <span className="status-feed-who">
-                          <strong>{group.display_name}</strong>
-                          <small>{timeAgo(latest.created_at)}</small>
-                        </span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+            </div>
           </section>
         </div>
       </main>
 
+      <Dialog open={composerOpen} onOpenChange={setComposerOpen}>
+        <DialogContent className="status-dialog status-compose-dialog">
+          <DialogHeader><DialogTitle>Create a status</DialogTitle><DialogDescription>Choose a photo or share a short text update.</DialogDescription></DialogHeader>
+          <form className="status-composer" onSubmit={post}>
+            <div className="status-segments" role="tablist" aria-label="Status type">
+              <button type="button" className={kind === "photo" ? "is-active" : ""} onClick={() => setKind("photo")}><ImagePlus className="h-4 w-4" /> Photo</button>
+              <button type="button" className={kind === "text" ? "is-active" : ""} onClick={() => setKind("text")}>Text</button>
+            </div>
+            {kind === "photo" ? (
+              <>
+                <label className={`status-photo-drop ${preview ? "has-preview" : ""}`}>
+                  {preview ? <img src={preview} alt="" /> : <><ImagePlus className="h-7 w-7" /><span>Choose a photo</span></>}
+                  <input type="file" accept="image/*" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+                </label>
+                <input className="status-input" value={caption} onChange={(event) => setCaption(event.target.value)} placeholder="Add a caption (optional)" maxLength={500} />
+              </>
+            ) : (
+              <>
+                <div className="status-text-preview" style={{ background: bgColor }}><p>{text.trim() || "Your words here"}</p></div>
+                <textarea className="status-input" value={text} onChange={(event) => setText(event.target.value)} placeholder="Write a status..." maxLength={280} rows={3} />
+                <div className="status-swatches" aria-label="Background colour">
+                  {STATUS_BG_COLORS.map((color) => <button key={color} type="button" className={color === bgColor ? "is-active" : ""} style={{ background: color }} onClick={() => setBgColor(color)} aria-label={`Background ${color}`} />)}
+                </div>
+                <p className="status-counter">{text.length}/280</p>
+              </>
+            )}
+            {error && <p className="status-error" role="alert">{error}</p>}
+            <button type="submit" className="status-post" disabled={busy}><Plus className="h-4 w-4" /> {busy ? "Posting…" : "Post status"}</button>
+          </form>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
         <DialogContent className="status-dialog">
-          <DialogHeader><DialogTitle>Status privacy</DialogTitle><DialogDescription>Choose who can see your statuses. This applies to active and future statuses.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>Status privacy</DialogTitle><DialogDescription>Choose who can see your active and future statuses.</DialogDescription></DialogHeader>
           {settingsError && <p role="alert" className="status-dialog-error">{settingsError}</p>}
           {audience && <fieldset className="status-privacy-options" disabled={settingsBusy}>
             <legend className="sr-only">Who can see your statuses</legend>
-            <label><input type="radio" name="status-audience" checked={audience === "conversations"} onChange={() => void changeAudience("conversations")} /><span><strong>People I chat with</strong><small>People in your conversations, except blocked users.</small></span></label>
-            <label><input type="radio" name="status-audience" checked={audience === "only_me"} onChange={() => void changeAudience("only_me")} /><span><strong>Only me</strong><small>Your statuses are hidden from everyone else.</small></span></label>
+            <label><input type="radio" name="status-audience" checked={audience === "conversations"} onChange={() => void saveAudience("conversations")} /><span><strong>My contacts</strong><small>People you share a conversation with.</small></span></label>
+            <label><input type="radio" name="status-audience" checked={audience === "exclude"} onChange={() => void saveAudience("exclude")} /><span><strong>My contacts except…</strong><small>Hide your status from selected people.</small></span></label>
+            <label><input type="radio" name="status-audience" checked={audience === "only_share_with"} onChange={() => void saveAudience("only_share_with")} /><span><strong>Only share with…</strong><small>Show your status only to selected people.</small></span></label>
           </fieldset>}
+          {audience && audience !== "conversations" && (
+            <div className="status-audience-picker">
+              <Input value={privacySearch} onChange={(event) => setPrivacySearch(event.target.value)} placeholder="Find a contact" aria-label="Find a contact" />
+              <div className="status-audience-contacts">
+                {visibleStatusContacts.map((person) => {
+                  const selected = audience === "exclude"
+                    ? excludedUserIds.includes(person.id)
+                    : sharedWithUserIds.includes(person.id);
+                  return (
+                    <label key={person.id}>
+                      <input type="checkbox" checked={selected} onChange={() => changeAudienceContact(person.id)} disabled={settingsBusy} />
+                      <Avatar name={contactName(person)} src={person.avatar_url} />
+                      <span><strong>{contactName(person)}</strong><small>@{person.username}</small></span>
+                    </label>
+                  );
+                })}
+                {visibleStatusContacts.length === 0 && <p className="status-muted">No contacts found.</p>}
+              </div>
+            </div>
+          )}
           {settingsBusy && <p role="status">Saving or loading…</p>}
         </DialogContent>
       </Dialog>
@@ -375,6 +487,11 @@ function StatusPage() {
           groups={viewer.groups}
           startGroup={viewer.start}
           currentUserId={currentUser.id}
+          onViewers={(statusId) => {
+            const status = mine.find((item) => item.id === statusId);
+            if (status) void openViewers(status);
+          }}
+          onDelete={(statusId) => void removeStatus(statusId)}
           onClose={() => {
             setViewer(null);
             void load();

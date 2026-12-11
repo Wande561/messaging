@@ -52,4 +52,6 @@ class StatusViewerResponse(BaseModel):
 
 class StatusSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    audience: Literal["conversations", "only_me"]
+    audience: Literal["conversations", "exclude", "only_share_with"] = "conversations"
+    excluded_user_ids: list[UUID] = Field(default_factory=list, max_length=300)
+    shared_with_user_ids: list[UUID] = Field(default_factory=list, max_length=300)

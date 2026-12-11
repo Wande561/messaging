@@ -9,12 +9,16 @@ from app.db.base import Base
 
 class Crew(Base):
     __tablename__ = "crews"
+    __table_args__ = (UniqueConstraint("avatar_attachment_id", name="uq_crews_avatar_attachment_id"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String(80), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     emoji: Mapped[str] = mapped_column(String(12), nullable=False, default="🫂")
     color: Mapped[str] = mapped_column(String(20), nullable=False, default="sage")
+    avatar_attachment_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("attachments.id", ondelete="SET NULL"), nullable=True
+    )
     created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     conversation_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("conversations.id", ondelete="SET NULL"), nullable=True, unique=True

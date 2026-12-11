@@ -1,6 +1,6 @@
 # Engage
 
-A South Africa-focused social platform for real conversations, crews, discovery, and personal finance.
+A South Africa-focused social platform for real conversations, crews, music and personal finance.
 
 [![Log in to Engage](https://img.shields.io/badge/Log_in_to_Engage-2563eb?style=for-the-badge&logo=googlechrome&logoColor=white)](https://engage-lac-one.vercel.app/)
 
@@ -10,10 +10,9 @@ A South Africa-focused social platform for real conversations, crews, discovery,
 ## What is inside
 
 - **Messages**: direct and group chat, presence, typing, attachments, reactions, replies and forwarding.
-- **Dashboard**: a personalised home with Your Day, your Crews and the aux, Discover, Entertainment, Progress and Explore. Sections can be customised.
+- **Dashboard**: a personalised home with your Crews, the daily aux and your wallet progress.
 - **Crews**: a private home for your people with Plans, a shared Pot, a Reel of photos and notes, Chat, a Bucket List, Polls, Milestones, Traditions and monthly Recaps.
 - **Pass the Aux**: the crew's daily ritual: one person, one song, one turn, with reactions, a weekly playlist and a monthly Soundtrack of Us.
-- **Discover**: curated South African places, events, food, weekends, hidden gems, websites, businesses and learning resources. Save anything for later.
 - **Engage Wallet**: monthly budgets, registered bills and subscriptions, with reminders before they are due. A personal planner, not a bank.
 - **Profiles & Settings**: profile pages, privacy controls, blocking, account security and appearance.
 

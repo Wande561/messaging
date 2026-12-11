@@ -95,7 +95,7 @@ export function AuthPanel({
   } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from || "/dashboard";
+  const from = (location.state as { from?: string } | null)?.from || "/crews";
 
   const [mode, setMode] = useState<Mode>(initialMode);
   const [email, setEmail] = useState("");

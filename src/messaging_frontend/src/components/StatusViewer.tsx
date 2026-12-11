@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Eye, Send, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eye, Send, Trash2, X } from "lucide-react";
 import { createConversation, mediaUrl, sendConversationMessage, viewStatus } from "@/lib/api";
 import type { StatusGroup } from "@/lib/api";
 import { timeAgo } from "@/lib/engage";
@@ -19,15 +19,20 @@ export function StatusViewer({
   currentUserId,
   onClose,
   onViewed,
+  onViewers,
+  onDelete,
 }: {
   groups: StatusGroup[];
   startGroup: number;
   currentUserId: string;
   onClose: () => void;
   onViewed?: (statusId: string) => void;
+  onViewers?: (statusId: string) => void;
+  onDelete?: (statusId: string) => void;
 }) {
   const [groupIndex, setGroupIndex] = useState(startGroup);
-  const [statusIndex, setStatusIndex] = useState(0);
+  const firstUnviewed = groups[startGroup]?.statuses.findIndex((entry) => !entry.viewed_by_me) ?? -1;
+  const [statusIndex, setStatusIndex] = useState(firstUnviewed >= 0 ? firstUnviewed : 0);
   const [reply, setReply] = useState("");
   const [replyState, setReplyState] = useState<"idle" | "sending" | "sent">("idle");
   const viewedRef = useRef<Set<string>>(new Set());
@@ -131,10 +136,27 @@ export function StatusViewer({
               <strong>{group.display_name}</strong>
               <small>{timeAgo(status.created_at)}</small>
             </span>
-            {isOwn && (
-              <span className="status-viewer-views">
+            {isOwn && onViewers ? (
+              <button
+                type="button"
+                className="status-viewer-views"
+                onClick={() => onViewers(status.id)}
+                aria-label={`View ${status.view_count} status viewers`}
+              >
                 <Eye className="h-3.5 w-3.5" /> {status.view_count}
-              </span>
+              </button>
+            ) : isOwn ? (
+              <span className="status-viewer-views"><Eye className="h-3.5 w-3.5" /> {status.view_count}</span>
+            ) : null}
+            {isOwn && onDelete && (
+              <button
+                type="button"
+                className="status-viewer-delete"
+                onClick={() => onDelete(status.id)}
+                aria-label="Delete status"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
             )}
             <button type="button" className="status-viewer-close" onClick={onClose} aria-label="Close status">
               <X className="h-5 w-5" />

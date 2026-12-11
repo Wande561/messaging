@@ -44,7 +44,6 @@ def test_model_metadata_has_expected_tables():
         "attachments",
         "message_reactions",
         "push_subscriptions",
-        "saved_items",
         "dashboard_preferences",
         "wallet_transactions",
         "wallet_budgets",

@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Sparkles,
   UserX,
+  Users,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -37,17 +38,6 @@ function joinedLabel(value: string) {
     month: "long",
     day: "numeric",
   });
-}
-
-function LayoutDashboardIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-      <rect x="3" y="3" width="7" height="7" rx="1" />
-      <rect x="14" y="3" width="7" height="7" rx="1" />
-      <rect x="3" y="14" width="7" height="7" rx="1" />
-      <rect x="14" y="14" width="7" height="7" rx="1" />
-    </svg>
-  );
 }
 
 function PublicProfile() {
@@ -190,7 +180,7 @@ function PublicProfile() {
           </div>
           <div className="pp-top-actions">
             {currentUser ? (
-              <Link to="/dashboard" className="pp-login"><LayoutDashboardIcon /> Open Engage</Link>
+              <Link to="/crews" className="pp-login"><Users className="h-3.5 w-3.5" /> Open Engage</Link>
             ) : (
               <Link to="/login" className="pp-login"><LogIn className="h-3.5 w-3.5" /> Log in</Link>
             )}
@@ -225,8 +215,8 @@ function PublicProfile() {
             <p className="pp-kicker">No profile found</p>
             <h2>This person isn&apos;t here.</h2>
             <p>The account may have been removed, renamed, or made unavailable.</p>
-            <Button className="pp-state-button" onClick={() => navigate("/discover")}>
-              Discover people
+            <Button className="pp-state-button" onClick={() => navigate("/people")}>
+              Find people
             </Button>
           </div>
         ) : error ? (
@@ -235,8 +225,8 @@ function PublicProfile() {
             <p className="pp-kicker">Something went wrong</p>
             <h2>We couldn&apos;t open this profile.</h2>
             <p role="alert">{error}</p>
-            <Button className="pp-state-button" onClick={() => navigate("/discover")}>
-              Discover people
+            <Button className="pp-state-button" onClick={() => navigate("/people")}>
+              Find people
             </Button>
           </div>
         ) : profile ? (

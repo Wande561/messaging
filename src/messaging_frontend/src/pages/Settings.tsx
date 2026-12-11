@@ -5,6 +5,8 @@ import {
   Ban,
   Bell,
   Camera,
+  ChevronLeft,
+  ChevronRight,
   Eye,
   Lock,
   Mail,
@@ -80,6 +82,12 @@ function Settings() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [tab, setTab] = useState(searchParams.get("tab") || "profile");
+  const [mobileIndex, setMobileIndex] = useState(
+    () => typeof window !== "undefined"
+      && typeof window.matchMedia === "function"
+      && window.matchMedia("(max-width: 760px)").matches
+      && !searchParams.has("tab"),
+  );
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [bio, setBio] = useState("");
@@ -385,30 +393,33 @@ function Settings() {
       : undefined;
 
   return (
-    <div className="settings-page min-h-screen bg-gradient-to-br from-blue-50 to-white">
+    <div className={`settings-page min-h-screen ${mobileIndex ? "settings-index-open" : "settings-detail-open"}`}>
       <AppNav />
       <div className="settings-workspace mx-auto max-w-6xl px-4 py-8">
-        <div className="settings-page-header mb-8 flex items-center gap-4">
-          <div className="settings-heading">
-            <h1 className="text-2xl font-bold text-blue-900">Settings</h1>
-            <p className="text-sm text-blue-600">Manage your profile, privacy, and account security.</p>
-          </div>
+        <div className="settings-page-header">
+          <h1>Settings</h1>
         </div>
 
-        <Tabs value={tab} onValueChange={setTab}>
+        <Tabs value={tab} onValueChange={(value) => { setTab(value); setMobileIndex(false); }}>
           <div className="settings-layout">
             <aside className="settings-sidebar">
-              <p className="settings-sidebar-label">SETTINGS MENU</p>
+              <div className="settings-account-summary">
+                <Avatar className="settings-account-avatar">
+                  <AvatarImage src={avatarSrc} alt={displayName || currentUser.display_name} />
+                  <AvatarFallback>{initials(currentUser.display_name || currentUser.username)}</AvatarFallback>
+                </Avatar>
+                <span><strong>{currentUser.display_name}</strong><small>@{currentUser.username}</small></span>
+              </div>
               <TabsList className="settings-tabs mb-6">
-                <TabsTrigger className="settings-tab" value="profile"><UserRound /><span>Profile</span></TabsTrigger>
-                <TabsTrigger className="settings-tab" value="security"><Shield /><span>Security</span></TabsTrigger>
-                <TabsTrigger className="settings-tab" value="privacy"><Eye /><span>Privacy</span></TabsTrigger>
-                <TabsTrigger className="settings-tab" value="blocked"><Ban /><span>Blocked users</span></TabsTrigger>
-                <TabsTrigger className="settings-tab" value="account"><Settings2 /><span>Account</span></TabsTrigger>
+                <TabsTrigger className="settings-tab" value="profile" onClick={() => setMobileIndex(false)}><UserRound /><span className="settings-tab-copy"><strong>Profile</strong><small>Name and photo</small></span><ChevronRight className="settings-tab-chevron" /></TabsTrigger>
+                <TabsTrigger className="settings-tab" value="security" onClick={() => setMobileIndex(false)}><Shield /><span className="settings-tab-copy"><strong>Security</strong><small>Password and sign-in</small></span><ChevronRight className="settings-tab-chevron" /></TabsTrigger>
+                <TabsTrigger className="settings-tab" value="privacy" onClick={() => setMobileIndex(false)}><Eye /><span className="settings-tab-copy"><strong>Privacy</strong><small>Profile and activity</small></span><ChevronRight className="settings-tab-chevron" /></TabsTrigger>
+                <TabsTrigger className="settings-tab" value="blocked" onClick={() => setMobileIndex(false)}><Ban /><span className="settings-tab-copy"><strong>Blocked users</strong><small>Manage blocked contacts</small></span><ChevronRight className="settings-tab-chevron" /></TabsTrigger>
+                <TabsTrigger className="settings-tab" value="account" onClick={() => setMobileIndex(false)}><Settings2 /><span className="settings-tab-copy"><strong>Account</strong><small>Account controls</small></span><ChevronRight className="settings-tab-chevron" /></TabsTrigger>
               </TabsList>
-              <p className="settings-sidebar-note">Your preferences are saved to your Engage account.</p>
             </aside>
             <main className="settings-content">
+              <button type="button" className="settings-mobile-back" onClick={() => setMobileIndex(true)}><ChevronLeft className="h-4 w-4" /> Settings</button>
 
           <TabsContent value="profile">
             <section className="settings-profile-panel rounded-xl bg-white p-6 shadow-lg sm:p-8">
@@ -825,7 +836,7 @@ function Settings() {
                       <SelectTrigger className="w-full sm:w-64">
                         <SelectValue />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent className="settings-select-content">
                         <SelectItem value="everyone">Everyone (including signed-out visitors)</SelectItem>
                         <SelectItem value="registered">Signed-in Engage users</SelectItem>
                         <SelectItem value="private">Only me</SelectItem>

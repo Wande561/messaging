@@ -9,43 +9,6 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.schemas.crew import AuxTodayResponse, CrewSummaryResponse
 
 
-class DiscoveryItemResponse(BaseModel):
-    id: str
-    category: str
-    title: str
-    subtitle: str
-    city: str
-    province: str
-    summary: str
-    description: str
-    emoji: str
-    tags: list[str]
-    url: str | None = None
-    price: str | None = None
-    date: str | None = None
-    featured: bool = False
-    saved: bool = False
-
-
-class DiscoveryListResponse(BaseModel):
-    items: list[DiscoveryItemResponse]
-    categories: list[dict[str, str]]
-    cities: list[str]
-    saved_ids: list[str]
-
-
-class SavedItemRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    item_id: str = Field(min_length=1, max_length=80)
-    kind: Literal["discovery"] = "discovery"
-
-
-class SavedItemResponse(BaseModel):
-    item_id: str
-    kind: str
-    saved: bool
-
-
 class DashboardSectionsUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     sections: list[str] = Field(min_length=1, max_length=20)
@@ -186,7 +149,6 @@ class DashboardProgress(BaseModel):
     budget_spent_cents: int
     saved_cents: int
     goals_target_cents: int
-    saved_count: int
     active_goal: WalletGoalResponse | None = None
 
 
@@ -198,9 +160,6 @@ class DashboardResponse(BaseModel):
     sections: list[str]
     available_sections: list[dict[str, str]]
     wallet: WalletSummaryResponse
-    discover: list[DiscoveryItemResponse]
     crews: list[CrewSummaryResponse]
     aux: AuxTodayResponse | None = None
     progress: DashboardProgress
-    explore: list[DiscoveryItemResponse]
-    saved_ids: list[str]

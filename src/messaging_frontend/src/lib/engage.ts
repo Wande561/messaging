@@ -1,14 +1,3 @@
-export const DISCOVERY_META: Record<string, { emoji: string; tint: string; label: string }> = {
-  places: { emoji: "⛰️", tint: "sage", label: "Places" },
-  events: { emoji: "🎟️", tint: "clay", label: "Events" },
-  food: { emoji: "🍽️", tint: "amber", label: "Food" },
-  weekend: { emoji: "🌤️", tint: "sand", label: "Weekends" },
-  gems: { emoji: "💎", tint: "teal", label: "Hidden gems" },
-  websites: { emoji: "🌐", tint: "sky", label: "Websites" },
-  businesses: { emoji: "🛍️", tint: "rose", label: "Businesses" },
-  resources: { emoji: "📚", tint: "olive", label: "Learn" },
-};
-
 export const AUX_REACTIONS = ["❤️", "🔥", "🥹", "😂", "🔁"] as const;
 
 export const CREW_COLORS = ["sage", "clay", "amber", "sand", "teal", "rose"] as const;

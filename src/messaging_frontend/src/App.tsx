@@ -2,10 +2,8 @@ import { Toaster } from "./components/ui/toaster";
 import { Toaster as Sonner } from "./components/ui/sonner";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Navigate, Routes, Route } from "react-router-dom";
 import Messages from "./pages/Messages";
-import Dashboard from "./pages/Dashboard";
-import Discover from "./pages/Discover";
 import Crews from "./pages/Crews";
 import StatusPage from "./pages/StatusPage";
 import CrewDetail from "./pages/CrewDetail";
@@ -69,22 +67,8 @@ const App = () => {
                   </ProtectedRoute>
                 }
               />
-              <Route
-                path="/dashboard"
-                element={
-                  <ProtectedRoute>
-                    <Dashboard />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/discover"
-                element={
-                  <ProtectedRoute>
-                    <Discover />
-                  </ProtectedRoute>
-                }
-              />
+              <Route path="/dashboard" element={<Navigate to="/crews" replace />} />
+              <Route path="/discover" element={<Navigate to="/crews" replace />} />
               <Route
                 path="/wallet"
                 element={

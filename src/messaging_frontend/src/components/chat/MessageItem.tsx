@@ -17,7 +17,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { formatDay, formatMessageTime } from "@/lib/chat";
+import { contactName, formatDay, formatMessageTime } from "@/lib/chat";
 import { mediaUrl } from "@/lib/api";
 import type { ChatMessage } from "@/lib/api";
 
@@ -80,7 +80,7 @@ export function MessageItem({
         <div className="max-w-[85%] sm:max-w-[75%]">
           {showSender && (
             <p className="mb-1 ml-2 text-xs font-medium text-blue-600">
-              {message.sender.display_name}
+              {contactName(message.sender)}
             </p>
           )}
           <div className={`flex items-end gap-1 ${message.is_mine ? "flex-row-reverse" : ""}`}>

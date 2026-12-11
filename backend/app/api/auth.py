@@ -215,6 +215,7 @@ def login(
 def dev_login(
     token: str = "",
     next: str = "/dashboard",
+    account: str = "mawande",
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> RedirectResponse:
@@ -226,16 +227,21 @@ def dev_login(
     ):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
 
-    user = db.scalar(select(User).where(User.username == "mawande"))
+    username = re.sub(r"[^a-z0-9_]", "", account.strip().lower())[:30] or "mawande"
+    is_default = username == "mawande"
+    email = "mawande@gmail.com" if is_default else f"{username}@example.com"
+    display_name = "Mawande" if is_default else username.replace("_", " ").title()
+
+    user = db.scalar(select(User).where(User.username == username))
     if user is None:
-        user = db.scalar(select(User).where(User.email == "mawande@gmail.com"))
+        user = db.scalar(select(User).where(User.email == email))
     if user is None:
         user = User(
             identity_provider="local",
-            identity_subject="local:mawande",
-            username=_new_username(db, "mawande"),
-            display_name="Mawande",
-            email="mawande@gmail.com",
+            identity_subject=f"local:{username}",
+            username=_new_username(db, username),
+            display_name=display_name,
+            email=email,
             password_hash=hash_password(secrets.token_urlsafe(32)),
             email_verified=True,
             email_verified_at=utcnow(),

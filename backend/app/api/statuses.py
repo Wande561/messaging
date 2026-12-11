@@ -27,15 +27,13 @@ def get_mine(db: Session = Depends(get_db), user: User = Depends(get_current_use
 
 
 @router.get("/settings", response_model=StatusSettings)
-def get_status_settings(user: User = Depends(get_current_user)):
-    return StatusSettings(audience=user.status_audience)
+def get_status_settings(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    return service.status_settings(db, user)
 
 
 @router.put("/settings", response_model=StatusSettings)
 def update_status_settings(payload: StatusSettings, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    user.status_audience = payload.audience
-    db.commit()
-    return payload
+    return service.update_status_settings(db, user, payload)
 
 
 @router.post("", response_model=StatusResponse, status_code=status.HTTP_201_CREATED)
