@@ -3451,10 +3451,7 @@ body :is(h1,h2,h3,h4) { font-family: "Poppins", Inter, "Helvetica Neue", Arial, 
   --app-line: rgba(245, 247, 244, 0.13);
   --app-panel: rgba(37, 40, 38, 0.78);
   --app-on-accent: #171918;
-  background:
-    radial-gradient(ellipse at 10% -10%, rgba(120, 155, 134, 0.12), transparent 55%),
-    radial-gradient(ellipse at 92% 14%, rgba(190, 150, 110, 0.09), transparent 52%),
-    linear-gradient(145deg, #171918, #1b1e1c 60%, #151716);
+  background: #000;
 }
 :root:not(.dark) .landing-hero-band .landing-hero-figure {
   box-shadow: 0 34px 90px rgba(0, 0, 0, 0.46);
@@ -3478,10 +3475,10 @@ body :is(h1,h2,h3,h4) { font-family: "Poppins", Inter, "Helvetica Neue", Arial, 
   margin: 0;
   border: 0;
   border-radius: 0;
-  background: transparent;
+  background: #000;
   box-shadow: none;
 }
-.dark .landing-nav { border: 0; background: transparent; box-shadow: none; }
+.dark .landing-nav { border: 0; background: #000; box-shadow: none; }
 .landing-nav-inner { position: relative; display: flex; min-height: 68px; align-items: center; gap: 24px; padding: 8px clamp(18px, 3.5vw, 52px); }
 .landing-nav-actions .landing-btn-small { min-height: 38px; padding: 0 18px; border: 1px solid #ffffff; border-radius: 9999px; background: #ffffff; color: #151a30; font-size: 12px; font-weight: 700; }
 .landing-nav-actions .landing-btn-small:hover { border-color: #e9eaff; background: #e9eaff; color: #000000; }
