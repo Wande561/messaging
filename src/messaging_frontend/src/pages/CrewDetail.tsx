@@ -1004,7 +1004,7 @@ function CrewDetailPage() {
   return (
     <div className="crews-page">
       <AppNav />
-      <main className="crews-shell crew-detail-shell crew-v2">
+      <main className={`crews-shell crew-detail-shell crew-v2${tab === "chat" ? " crew-v2-chat-shell" : ""}`}>
         <div className="crew-detail-topline">
           <Link to="/crews" className="crew-back"><ChevronLeft className="h-3.5 w-3.5" /> My Crews</Link>
           <details ref={sectionMenuRef} className="crew-section-menu">

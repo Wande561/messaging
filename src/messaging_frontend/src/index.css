@@ -8907,3 +8907,79 @@ html body .crew-v2 .crew-conversation-message:not(.is-mine) .crew-conversation-t
   .crew-v2-share,
   .crew-v2-pot-form { grid-template-columns: 1fr; }
 }
+
+/* ============================================================
+   Chat tab: a full conversation surface, not a card
+   ============================================================ */
+
+.crew-v2.crew-v2-chat-shell { max-width: 1160px; }
+.crew-v2-chat-shell .crew-v2-view.crew-v2-chat { flex: 1; min-height: 0; }
+.crew-v2-chat-shell .crew-v2-chat-panel {
+  flex: 1;
+  min-height: 0;
+  padding: 0 24px;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+}
+.crew-v2-chat-shell .crew-conversation-messages {
+  min-height: 0;
+  max-height: none;
+  padding: 8px 0 10px;
+}
+.crew-v2-chat-shell .crew-conversation-composer { flex: 0 0 auto; margin-top: 0; }
+
+@media (min-width: 761px) {
+  .crew-v2.crew-v2-chat-shell {
+    display: flex;
+    height: calc(100dvh - 60px);
+    min-height: 680px;
+    flex-direction: column;
+    overflow: hidden;
+    padding-top: 28px;
+    padding-bottom: 24px;
+  }
+  .crew-v2-chat-shell .crew-v2-tabs { flex: 0 0 auto; }
+}
+
+@media (max-width: 760px) {
+  .crews-shell.crew-v2.crew-v2-chat-shell {
+    display: flex;
+    height: calc(100dvh - 62px - env(safe-area-inset-bottom, 0px));
+    min-height: 0;
+    max-width: none;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 12px 0 0 !important;
+  }
+  .crew-v2-chat-shell .crew-detail-topline,
+  .crew-v2-chat-shell .crew-header { margin-right: 16px; margin-left: 16px; }
+  .crew-v2-chat-shell .crew-detail-topline { flex: 0 0 auto; margin-bottom: 9px; }
+  .crew-v2-chat-shell .crew-header { flex: 0 0 auto; padding-bottom: 6px; }
+  .crew-v2-chat-shell .crew-v2-tabs {
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 0 16px 9px;
+  }
+  .crew-v2-chat-shell .crew-v2-view.crew-v2-chat { flex: 1; min-height: 0; }
+  .crew-v2-chat-shell .crew-v2-chat-panel {
+    flex: 1;
+    min-height: 0;
+    padding: 0 16px;
+    border: 0 !important;
+    border-radius: 0;
+    background: transparent !important;
+  }
+  .crew-v2-chat-shell .crew-conversation-messages {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    padding: 8px 0 10px;
+    overscroll-behavior: contain;
+  }
+  .crew-v2-chat-shell .crew-conversation-composer {
+    flex: 0 0 auto;
+    margin-top: 0;
+    margin-bottom: 8px;
+  }
+}
