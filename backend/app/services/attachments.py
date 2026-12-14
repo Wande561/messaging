@@ -28,6 +28,7 @@ BLOCKED_EXTENSIONS = {
     ".js", ".mjs", ".html", ".htm", ".svg", ".py", ".rb", ".pl", ".jar",
 }
 IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif"}
+VIDEO_TYPES = {"video/mp4", "video/webm", "video/quicktime"}
 
 
 def _safe_name(filename: str | None) -> str | None:
@@ -65,7 +66,7 @@ def _process_file(upload: UploadFile, settings: Settings) -> tuple[bytes, str, s
             raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
         return processed.data, "image/webp", "image", processed.width, processed.height
 
-    if content_type not in ALLOWED_FILE_TYPES:
+    if content_type not in ALLOWED_FILE_TYPES and content_type not in VIDEO_TYPES:
         raise HTTPException(
             status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
             detail="That file type is not allowed",

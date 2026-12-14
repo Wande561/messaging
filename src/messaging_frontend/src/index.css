@@ -4897,7 +4897,7 @@ body :is(h1,h2,h3,h4) { font-family: "Poppins", Inter, "Helvetica Neue", Arial, 
 .reel-empty { margin: 0; padding: 18px 0 2px; color: var(--app-muted); font-size: 12px; font-weight: 400; }
 .crew-reel-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 14px; margin-top: 20px; }
 .reel-card { min-width: 0; }
-.reel-card img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 16px; }
+.reel-card img, .reel-card video { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 16px; }
 .reel-card-body { padding: 10px 2px 0; }
 .reel-card-body p { margin: 0; color: var(--app-text); font-size: 13px; font-weight: 400; line-height: 1.45; overflow-wrap: anywhere; }
 .reel-card-body span { display: block; margin-top: 5px; color: var(--app-faint); font-size: 11px; font-weight: 400; }
@@ -7239,6 +7239,8 @@ textarea.status-input { resize: vertical; }
 }
 .crews-page .crews-index-shell .hub-page-heading {
   align-items: center;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #262628;
   margin-bottom: 12px;
 }
 .crews-page .crews-index-shell .hub-page-heading h1 {
@@ -7708,7 +7710,7 @@ html.dark body .settings-page .settings-content [role="switch"][data-state="chec
 .settings-page .settings-account-panel .rounded-lg.bg-gray-50 { border-bottom-color: #363636; }
 .settings-page .settings-delete-panel { border-color: #71403c !important; background: #120d0c !important; }
 .settings-page .settings-mobile-back { color: var(--accent-purple); }
-.settings-page .settings-mobile-back:hover { color: #ffab59; }
+.settings-page .settings-mobile-back:hover { color: var(--accent-hover); }
 .settings-page .settings-page-header { border-color: #363636; }
 .settings-page .engage-nav {
   border-color: #393939 !important;
@@ -8361,6 +8363,14 @@ html body #root .crews-page .crew-detail-shell .crew-detail-topline > .crew-back
   background-image: url("/aux-turntable.jpg");
   background-position: center 38%;
 }
+.crew-v2-hero.is-aux-hero {
+  min-height: 320px;
+  justify-content: flex-start;
+}
+.crew-v2-hero.is-aux-hero .crew-v2-actions {
+  margin-top: auto;
+  padding-top: 20px;
+}
 .crew-v2-hero.is-pot {
   background-image: url("/feature-wallet.jpg");
   background-position: center 52%;
@@ -8368,6 +8378,33 @@ html body #root .crews-page .crew-detail-shell .crew-detail-topline > .crew-back
 .crew-v2-hero.is-pot::before {
   background: linear-gradient(180deg, rgba(20, 10, 15, .42) 0%, rgba(20, 10, 15, .74) 56%, rgba(20, 10, 15, .94) 100%);
 }
+.crew-v2-hero.is-pot-hero {
+  min-height: 320px;
+}
+.crew-v2-pot-balance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin: 10px 0 0;
+  color: #000;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 30px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -.035em;
+  font-variant-numeric: tabular-nums;
+}
+.crew-v2-pot-balance strong { font-weight: 400; }
+.crew-v2-pot-balance span {
+  color: #000;
+  font-family: "Manrope", "Poppins", sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+.crew-v2-hero .crew-v2-actions { margin-top: 14px; }
 .crew-v2-hero.is-files {
   background-image: url("/crew-group.jpg");
   background-position: center 32%;
@@ -8712,6 +8749,35 @@ html body #root .crews-page .crew-detail-shell .crew-detail-topline > .crew-back
 }
 .crew-v2-chat-panel .crew-conversation-composer textarea { resize: none; }
 .crew-v2-chat-panel .crew-conversation-composer button { background: var(--accent-purple); color: var(--accent-ink); }
+.crew-chat-upload {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  padding: 0 7px;
+  color: #c5b4d0;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.crew-chat-upload svg { width: 16px; height: 16px; }
+.crew-chat-upload input { display: none; }
+.crew-v2-chat-panel .crew-chat-attachment-image,
+.crew-v2-chat-panel .crew-chat-attachment-video {
+  display: block;
+  width: min(100%, 340px);
+  max-height: 320px;
+  margin-top: 8px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+.crew-v2-chat-panel .crew-chat-attachment-file {
+  display: inline-block;
+  margin-top: 7px;
+  color: inherit;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
 .crew-v2-chat-panel .crew-conversation-message.is-mine {
   border-color: transparent !important;
   background: #2b2b31 !important;
@@ -8779,10 +8845,10 @@ html body .crew-v2 .crew-conversation-message:not(.is-mine) .crew-conversation-t
 .crew-v2 .crew-reel-grid { margin-top: 0; }
 
 .crew-v2-member-panel {
-  padding: 18px;
-  border: 1px solid #232327;
-  border-radius: 22px;
-  background: #0b0b0d;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 .crew-v2-member-list { display: flex; flex-direction: column; margin-top: 4px; }
 .crew-v2-member {
@@ -8877,6 +8943,9 @@ html body .crew-v2 .crew-conversation-message:not(.is-mine) .crew-conversation-t
     border-radius: 0;
   }
   .crew-v2-hero h2 { font-size: 36px; }
+  .crew-v2-hero.is-aux-hero { min-height: 290px; }
+  .crew-v2-hero.is-pot-hero { min-height: 290px; }
+  .crew-v2-pot-balance { font-size: 27px; }
   .crew-v2-card { gap: 10px; padding: 15px; border-radius: 18px; }
   .crew-v2-card h3 { font-size: 17px; }
   .crew-v2-card p { font-size: 11px; }
@@ -8900,7 +8969,7 @@ html body .crew-v2 .crew-conversation-message:not(.is-mine) .crew-conversation-t
   .crew-v2-reel-form textarea { font-size: 16px; }
   .crew-v2-compose-actions .crew-v2-pill { margin-left: 0; flex: 1; }
   .crew-v2-file { max-width: 100%; }
-  .crew-v2-member-panel { padding: 16px; border-radius: 18px; }
+  .crew-v2-member-panel { padding: 0; border-radius: 0; }
 }
 
 @media (max-width: 520px) {

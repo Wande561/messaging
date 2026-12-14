@@ -14,7 +14,6 @@ import {
   MessageSquare,
   MoreVertical,
   Music2,
-  PiggyBank,
   Play,
   Plus,
   Send,
@@ -28,7 +27,6 @@ import { useRealtime } from "@/hooks/useRealtime";
 import {
   addCrewMember,
   addCrewPotEntry,
-  addCrewReelItem,
   getCrew,
   getCrewAux,
   getCrewPot,
@@ -79,26 +77,6 @@ function resolveTab(value: string | null): Tab {
   if (value === "plans") return "pot";
   if (value === "home" || value === "recap") return "chat";
   return CREW_TABS.some((item) => item.id === value) ? (value as Tab) : "chat";
-}
-
-function CrewHero({
-  tone,
-  eyebrow,
-  title,
-  copy,
-}: {
-  tone: "aux" | "pot" | "files";
-  eyebrow: string;
-  title: React.ReactNode;
-  copy: string;
-}) {
-  return (
-    <section className={`crew-v2-hero is-${tone}`}>
-      <p className="crew-v2-eyebrow">{eyebrow}</p>
-      <h2>{title}</h2>
-      <p className="crew-v2-hero-copy">{copy}</p>
-    </section>
-  );
 }
 
 function MemberFace({
@@ -189,7 +167,6 @@ function AuxView({
   onReact: (entryId: string, emoji: string) => void;
 }) {
   const entry = aux?.entry ?? null;
-  const entryMember = entry ? members.find((member) => member.id === entry.user_id) : undefined;
   const turnMember = aux?.turn_user_id ? members.find((member) => member.id === aux.turn_user_id) : undefined;
   const turnName = turnMember?.display_name ?? aux?.turn_user_name ?? "Someone";
   const isMyTurn = Boolean(aux?.is_my_turn);
@@ -198,68 +175,43 @@ function AuxView({
 
   return (
     <div className="crew-v2-view">
-      <CrewHero
-        tone="aux"
-        eyebrow="Pass the Aux"
-        title={<>The crew<br />playlist.</>}
-        copy="A new song, one person at a time."
-      />
-
-      <section className="crew-v2-card">
-        <div className="crew-v2-card-copy">
-          <p className="crew-v2-kicker">{entry ? "Now playing" : "Now up"}</p>
-          <h3>{entry ? entry.song_title : isMyTurn ? "Your turn with the aux." : `${turnName} is up next.`}</h3>
-          <p>
-            {entry
-              ? `${entry.artist || "Unknown artist"} · passed by ${entry.user_name}`
-              : isMyTurn
-                ? "Add a song for the crew to listen to today."
-                : `The aux is with ${turnName} today. Add yours when it comes around.`}
-          </p>
-          <div className="crew-v2-actions">
-            {entry ? (
-              <a className="crew-v2-pill is-primary" href={entry.url} target="_blank" rel="noreferrer">
-                <Play /> Play song
-              </a>
-            ) : (
-              <button type="button" className="crew-v2-pill is-primary" onClick={onAdd} disabled={!isMyTurn}>
-                <Music2 /> Add your song
-              </button>
-            )}
-            <button
-              type="button"
-              className="crew-v2-pill"
-              onClick={() => document.getElementById("crew-aux-month")?.scrollIntoView({ behavior: "smooth", block: "start" })}
-            >
-              View playlist
-            </button>
-          </div>
-          {entry && (
-            <div className="crew-v2-reactions" aria-label="React to today's song">
-              {entry.reactions.map((reaction) => (
-                <button
-                  type="button"
-                  key={reaction.emoji}
-                  className={reaction.reacted_by_me ? "is-active" : ""}
-                  onClick={() => onReact(entry.id, reaction.emoji)}
-                  aria-label={`React ${reaction.emoji}`}
-                  aria-pressed={reaction.reacted_by_me}
-                >
-                  <span>{reaction.emoji}</span>
-                  {reaction.count > 0 && <small>{reaction.count}</small>}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-        <div className="crew-v2-card-avatar">
-          {entry?.cover_url ? (
-            <img src={entry.cover_url} alt="" />
+      <section className="crew-v2-hero is-aux is-aux-hero">
+        <h2>{entry ? entry.song_title : `${turnName} is up next.`}</h2>
+        <p className="crew-v2-hero-copy">
+          {entry
+            ? `${entry.artist || "Unknown artist"} · passed by ${entry.user_name}`
+            : `The aux is with ${turnName} today. Add yours when it comes around.`}
+        </p>
+        <div className="crew-v2-actions">
+          {entry ? (
+            <a className="crew-v2-pill is-primary" href={entry.url} target="_blank" rel="noreferrer">
+              <Play /> Play song
+            </a>
           ) : (
-            <MemberFace member={entryMember ?? turnMember} name={turnName} size="large" />
+            <button type="button" className="crew-v2-pill is-primary" onClick={onAdd} disabled={!isMyTurn}>
+              <Music2 /> Add song
+            </button>
           )}
         </div>
       </section>
+
+      {entry && (
+        <div className="crew-v2-reactions" aria-label="React to today's song">
+          {entry.reactions.map((reaction) => (
+            <button
+              type="button"
+              key={reaction.emoji}
+              className={reaction.reacted_by_me ? "is-active" : ""}
+              onClick={() => onReact(entry.id, reaction.emoji)}
+              aria-label={`React ${reaction.emoji}`}
+              aria-pressed={reaction.reacted_by_me}
+            >
+              <span>{reaction.emoji}</span>
+              {reaction.count > 0 && <small>{reaction.count}</small>}
+            </button>
+          ))}
+        </div>
+      )}
 
       <section className="crew-v2-month" id="crew-aux-month">
         <header>
@@ -349,51 +301,24 @@ function PotForm({
 
 function PotView({
   pot,
-  members,
   onAdd,
-  onExpense,
 }: {
   pot: CrewPotSummary | null;
-  members: CrewMember[];
   onAdd: () => void;
-  onExpense: () => void;
 }) {
   const entries = pot?.entries ?? [];
-  const latest = entries[0];
-  const latestMember = latest ? members.find((member) => member.id === latest.user_id) : undefined;
   return (
     <div className="crew-v2-view">
-      <CrewHero
-        tone="pot"
-        eyebrow="Crew pot"
-        title={<>The crew<br />pot.</>}
-        copy="For the braai, the trip, the rainy day."
-      />
-
-      <section className="crew-v2-card is-pot">
-        <div className="crew-v2-card-copy">
-          <p className="crew-v2-kicker">In the pot</p>
-          <h3 className="crew-v2-balance">{formatZAR(pot?.balance_cents ?? 0)}</h3>
-          <p>
-            {pot
-              ? `${formatZAR(pot.contributions_total_cents)} in · ${formatZAR(pot.expenses_total_cents)} out`
-              : "Start the pot for your next plan."}
-          </p>
-          <div className="crew-v2-actions">
-            <button type="button" className="crew-v2-pill is-primary" onClick={onAdd}>
-              <Plus /> Add money
-            </button>
-            <button type="button" className="crew-v2-pill" onClick={onExpense}>
-              <ArrowUpRight /> Cover a cost
-            </button>
-          </div>
-        </div>
-        <div className="crew-v2-card-avatar">
-          {latestMember ? (
-            <MemberFace member={latestMember} name={latest?.display_name ?? ""} size="large" />
-          ) : (
-            <PiggyBank />
-          )}
+      <section className="crew-v2-hero is-pot is-pot-hero">
+        <h2>The Pot</h2>
+        <p className="crew-v2-pot-balance">
+          <strong>{formatZAR(pot?.balance_cents ?? 0)}</strong>
+          <span>in the pot</span>
+        </p>
+        <div className="crew-v2-actions">
+          <button type="button" className="crew-v2-pill is-primary" onClick={onAdd}>
+            <Plus /> Add money
+          </button>
         </div>
       </section>
 
@@ -426,85 +351,100 @@ function PotView({
 }
 
 function FilesView({
-  crewId,
+  conversationId,
   reel,
-  setReel,
 }: {
-  crewId: string;
+  conversationId: string | null;
   reel: CrewReelItem[];
-  setReel: (next: CrewReelItem[]) => void;
 }) {
-  const [text, setText] = useState("");
-  const [file, setFile] = useState<File | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [sharedMedia, setSharedMedia] = useState<Array<{
+    id: string;
+    url: string;
+    text: string | null;
+    display_name: string;
+    created_at: string;
+    is_video: boolean;
+  }>>([]);
+  const [loadingSharedMedia, setLoadingSharedMedia] = useState(false);
+  const [sharedMediaError, setSharedMediaError] = useState("");
 
-  const post = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!text.trim() && !file) {
-      setError("Add a note or a photo.");
+  useEffect(() => {
+    let cancelled = false;
+    if (!conversationId) {
+      setSharedMedia([]);
       return;
     }
-    setBusy(true);
-    setError("");
-    try {
-      let attachmentId: string | null = null;
-      if (file) {
-        const attachment = await uploadAttachment(file);
-        attachmentId = attachment.id;
+    const loadSharedMedia = async () => {
+      setLoadingSharedMedia(true);
+      setSharedMediaError("");
+      try {
+        const messages: ChatMessage[] = [];
+        let before: string | null = null;
+        let beforeId: string | null = null;
+        let hasMore = true;
+        while (hasMore) {
+          const page = await getConversationMessages(conversationId, { limit: 100, before, beforeId });
+          messages.push(...page.items);
+          hasMore = page.has_more && Boolean(page.next_before && page.next_before_id);
+          before = page.next_before;
+          beforeId = page.next_before_id;
+        }
+        if (!cancelled) {
+          setSharedMedia(messages.flatMap((message) => message.attachments
+            .filter((attachment) => attachment.kind === "image" || attachment.content_type.startsWith("video/"))
+            .map((attachment) => ({
+              id: attachment.id,
+              url: attachment.url,
+              text: message.content || null,
+              display_name: message.sender.display_name,
+              created_at: message.created_at,
+              is_video: attachment.content_type.startsWith("video/"),
+            }))));
+        }
+      } catch (err) {
+        if (!cancelled) setSharedMediaError(err instanceof Error ? err.message : "Unable to load shared media.");
+      } finally {
+        if (!cancelled) setLoadingSharedMedia(false);
       }
-      const item = await addCrewReelItem(crewId, { text: text.trim() || null, attachment_id: attachmentId });
-      setReel([item, ...reel]);
-      setText("");
-      setFile(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to add to the reel.");
-    } finally {
-      setBusy(false);
-    }
-  };
+    };
+    void loadSharedMedia();
+    return () => { cancelled = true; };
+  }, [conversationId]);
+
+  const items = [
+    ...reel.map((item) => ({
+      id: item.id,
+      url: item.attachment_url,
+      text: item.text,
+      display_name: item.display_name,
+      created_at: item.created_at,
+      is_video: false,
+    })),
+    ...sharedMedia,
+  ].sort((left, right) => Date.parse(right.created_at) - Date.parse(left.created_at));
 
   return (
     <div className="crew-v2-view">
-      <CrewHero
-        tone="files"
-        eyebrow="Files"
-        title={<>The crew<br />reel.</>}
-        copy="Photos and notes worth keeping."
-      />
-
-      <section className="crew-v2-compose">
-        <form className="crew-v2-reel-form" onSubmit={post}>
-          <label>
-            <span>Caption</span>
-            <textarea value={text} onChange={(event) => setText(event.target.value)} placeholder="Add a caption or note" aria-label="Caption or note" rows={3} maxLength={1000} />
-          </label>
-          <div className="crew-v2-compose-actions">
-            <label className="crew-v2-file">
-              <ImagePlus />
-              <span>{file ? file.name : "Add a photo"}</span>
-              <input type="file" accept="image/*" aria-label="Add a photo" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
-            </label>
-            <button type="submit" className="crew-v2-pill is-primary" disabled={busy || (!text.trim() && !file)}>
-              <Plus /> {busy ? "Adding…" : "Add to reel"}
-            </button>
-          </div>
-        </form>
-        {error && <p className="crew-error" role="alert">{error}</p>}
-      </section>
-
       <section className="crew-v2-month">
         <header>
-          <h2>Recent</h2>
-          <span>{reel.length} {reel.length === 1 ? "item" : "items"}</span>
+          <h2>Shared media</h2>
+          <span>{items.length} {items.length === 1 ? "item" : "items"}</span>
         </header>
-        {reel.length === 0 ? (
-          <p className="crew-v2-empty">No photos or notes yet. The reel is waiting.</p>
+        {sharedMediaError ? (
+          <p className="crew-error" role="alert">{sharedMediaError}</p>
+        ) : loadingSharedMedia ? (
+          <p className="crew-v2-empty">Loading shared media…</p>
+        ) : items.length === 0 ? (
+          <p className="crew-v2-empty">Pictures and reels shared in chat will appear here.</p>
         ) : (
           <div className="crew-reel-grid">
-            {reel.map((item) => (
+            {items.map((item) => (
               <article key={item.id} className="reel-card">
-                {item.attachment_url && <img src={mediaUrl(item.attachment_url) ?? undefined} alt="" />}
+                {item.url && (item.is_video ? (
+                  <video src={mediaUrl(item.url) ?? undefined} controls preload="metadata" />
+                ) : (
+                  <img src={mediaUrl(item.url) ?? undefined} alt={item.text ?? "Shared in crew chat"} />
+                ))}
                 <div className="reel-card-body">
                   {item.text && <p>{item.text}</p>}
                   <span>{item.display_name} · {formatTimestamp(item.created_at)}</span>
@@ -528,10 +468,6 @@ function MembersView({
   return (
     <div className="crew-v2-view">
       <section className="crew-v2-member-panel">
-        <header className="crew-v2-month-head">
-          <h2>Members</h2>
-          <span>{crew.members.length}</span>
-        </header>
         <div className="crew-v2-member-list">
           {crew.members.map((member) => (
             <div className="crew-v2-member" key={member.id}>
@@ -641,8 +577,10 @@ function CrewConversationPreview({ conversationId }: { conversationId: string | 
   const [loading, setLoading] = useState(Boolean(conversationId));
   const [error, setError] = useState("");
   const [draft, setDraft] = useState("");
+  const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
   const [sending, setSending] = useState(false);
   const messageListRef = useRef<HTMLDivElement>(null);
+  const attachmentInputRef = useRef<HTMLInputElement>(null);
 
   const addOrUpdateMessage = (incoming: ChatMessage) => {
     setMessages((current) => [
@@ -712,13 +650,18 @@ function CrewConversationPreview({ conversationId }: { conversationId: string | 
   const submitMessage = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const content = draft.trim();
-    if (!conversationId || !content || sending) return;
+    if (!conversationId || (!content && !attachmentFile) || sending) return;
     setSending(true);
     setError("");
     try {
-      const message = await sendConversationMessage(conversationId, content, crypto.randomUUID());
+      const attachment = attachmentFile ? await uploadAttachment(attachmentFile) : null;
+      const message = await sendConversationMessage(conversationId, content, crypto.randomUUID(), {
+        attachmentIds: attachment ? [attachment.id] : [],
+      });
       addOrUpdateMessage(message);
       setDraft("");
+      setAttachmentFile(null);
+      if (attachmentInputRef.current) attachmentInputRef.current.value = "";
     } catch (err) {
       setError(err instanceof Error ? err.message : "Message could not be sent.");
     } finally {
@@ -740,12 +683,27 @@ function CrewConversationPreview({ conversationId }: { conversationId: string | 
             {messages.length === 0 ? (
               <div className="crew-conversation-empty"><MessageSquare className="h-5 w-5" /><p>No messages yet. Start the conversation.</p></div>
             ) : messages.map((message) => {
-              const attachmentText = message.attachments.some((attachment) => attachment.kind === "image") ? "Shared a photo" : "Shared a file";
+              const attachmentText = message.attachments.some((attachment) => attachment.content_type.startsWith("video/"))
+                ? "Shared a reel"
+                : message.attachments.some((attachment) => attachment.kind === "image")
+                  ? "Shared a photo"
+                  : "Shared a file";
               const content = message.is_deleted ? "Message deleted" : message.content.trim() || (message.attachments.length ? attachmentText : "Message");
               return (
                 <article key={message.id} className={`crew-conversation-message ${message.is_mine ? "is-mine" : ""}`}>
                   {!message.is_mine && <div className="crew-conversation-meta"><strong>{message.sender.display_name}</strong></div>}
                   <p>{content}</p>
+                  {!message.is_deleted && message.attachments.map((attachment) => (
+                    attachment.kind === "image" ? (
+                      <img className="crew-chat-attachment-image" key={attachment.id} src={mediaUrl(attachment.url)} alt={attachment.filename ?? "Shared image"} />
+                    ) : attachment.content_type.startsWith("video/") ? (
+                      <video className="crew-chat-attachment-video" key={attachment.id} src={mediaUrl(attachment.url)} controls preload="metadata" />
+                    ) : (
+                      <a className="crew-chat-attachment-file" key={attachment.id} href={mediaUrl(attachment.url)} target="_blank" rel="noreferrer">
+                        {attachment.filename ?? "Open attachment"}
+                      </a>
+                    )
+                  ))}
                   <time className="crew-conversation-time">{messageTime(message.created_at)}</time>
                 </article>
               );
@@ -753,6 +711,18 @@ function CrewConversationPreview({ conversationId }: { conversationId: string | 
           </div>
           {error && <p className="crew-error crew-conversation-error">{error}</p>}
           <form className="crew-conversation-composer" onSubmit={submitMessage}>
+            <label className="crew-chat-upload" title={attachmentFile?.name ?? "Upload a picture or reel"}>
+              <ImagePlus />
+              <span>{attachmentFile ? "Ready" : "Upload"}</span>
+              <input
+                ref={attachmentInputRef}
+                type="file"
+                accept="image/*,video/mp4,video/webm,video/quicktime"
+                aria-label="Upload a picture or reel"
+                onChange={(event) => setAttachmentFile(event.target.files?.[0] ?? null)}
+                disabled={sending}
+              />
+            </label>
             <textarea
               aria-label="Write a message"
               placeholder="Write a message"
@@ -761,7 +731,7 @@ function CrewConversationPreview({ conversationId }: { conversationId: string | 
               onChange={(event) => setDraft(event.target.value)}
               disabled={sending}
             />
-            <button type="submit" aria-label="Send message" disabled={!draft.trim() || sending}>
+            <button type="submit" aria-label="Send message" disabled={(!draft.trim() && !attachmentFile) || sending}>
               <Send className="h-4 w-4" />
             </button>
           </form>
@@ -1056,12 +1026,12 @@ function CrewDetailPage() {
           </div>
         )}
         {tab === "pot" && (
-          <PotView pot={pot} members={crew.members} onAdd={() => setPotAction("contribution")} onExpense={() => setPotAction("expense")} />
+          <PotView pot={pot} onAdd={() => setPotAction("contribution")} />
         )}
         {tab === "aux" && (
           <AuxView aux={aux} members={crew.members} onAdd={() => setSharingAux(true)} onReact={(entryId, emoji) => void reactToAux(entryId, emoji)} />
         )}
-        {tab === "files" && <FilesView crewId={crewId} reel={reel} setReel={setReel} />}
+        {tab === "files" && <FilesView conversationId={crew.conversation_id} reel={reel} />}
         {tab === "members" && <MembersView crew={crew} onInvite={() => setInviting(true)} />}
       </main>
 

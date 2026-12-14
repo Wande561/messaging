@@ -59,7 +59,7 @@ def download_attachment(
 ):
     attachment = get_attachment_for_user(db, user, attachment_id)
     data = storage.get(attachment.storage_key)
-    disposition = "inline" if attachment.kind == "image" else "attachment"
+    disposition = "inline" if attachment.kind == "image" or attachment.content_type.startswith("video/") else "attachment"
     filename = (attachment.original_filename or "attachment").replace('"', "")
     return Response(
         content=data,
