@@ -1,16 +1,16 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
-  ArrowRight,
   BellRing,
   CalendarDays,
   Check,
+  ChevronDown,
   CreditCard,
   Landmark,
   Plus,
   Repeat,
-  ShieldCheck,
   Trash2,
   WalletCards,
+  X,
 } from "lucide-react";
 import { AppNav } from "@/components/AppNav";
 import {
@@ -26,12 +26,10 @@ import {
 } from "@/lib/api";
 import type { WalletBill, WalletSummary } from "@/lib/api";
 import {
-  WALLET_CATEGORIES,
   dueLabel,
   formatShortDate,
   formatZAR,
   parseZAR,
-  percent,
 } from "@/lib/engage";
 
 type Tab = "overview" | "budgets" | "bills" | "subscriptions";
@@ -103,21 +101,18 @@ function remindersFor(summary: WalletSummary): Reminder[] {
   return reminders.sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
 }
 
-function committedThisMonth(summary: WalletSummary): number {
-  const bills = summary.bills
-    .filter((bill) => !bill.paid && bill.due_on.startsWith(summary.month))
-    .reduce((total, bill) => total + bill.amount_cents, 0);
-  return bills + summary.subscription_monthly_cents;
-}
-
 function Wallet() {
   const [summary, setSummary] = useState<WalletSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<Tab>("overview");
+  const [collapsed, setCollapsed] = useState(false);
+  const [addKind, setAddKind] = useState<"bill" | "subscription">("bill");
+  const [budgetDialogOpen, setBudgetDialogOpen] = useState(false);
+  const [billDialogOpen, setBillDialogOpen] = useState(false);
 
-  const [budgetCategory, setBudgetCategory] = useState("Food");
+  const [budgetCategory, setBudgetCategory] = useState("");
   const [budgetAmount, setBudgetAmount] = useState("");
 
   const [subName, setSubName] = useState("");
@@ -129,6 +124,24 @@ function Wallet() {
   const [billAmount, setBillAmount] = useState("");
   const [billDue, setBillDue] = useState(today());
   const [billRepeat, setBillRepeat] = useState<"once" | "monthly" | "yearly">("monthly");
+
+  const openTab = (next: Tab) => {
+    setTab(next);
+    setCollapsed(false);
+  };
+
+  const openBudgetDialog = () => {
+    setError("");
+    setBudgetCategory("");
+    setBudgetAmount("");
+    setBudgetDialogOpen(true);
+  };
+
+  const openBillDialog = (kind: "bill" | "subscription") => {
+    setError("");
+    setAddKind(kind);
+    setBillDialogOpen(true);
+  };
 
   const refresh = async () => {
     setSummary(await getWalletSummary());
@@ -155,8 +168,10 @@ function Wallet() {
     try {
       await action();
       await refresh();
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
+      return false;
     } finally {
       setBusy(false);
     }
@@ -165,10 +180,12 @@ function Wallet() {
   const addBudget = (event: FormEvent) => {
     event.preventDefault();
     const cents = parseZAR(budgetAmount);
-    if (!cents) return;
+    if (!cents || !budgetCategory.trim()) return;
     void run(async () => {
-      await saveWalletBudget({ category: budgetCategory, limit_cents: cents });
+      await saveWalletBudget({ category: budgetCategory.trim(), limit_cents: cents });
       setBudgetAmount("");
+    }).then((saved) => {
+      if (saved) setBudgetDialogOpen(false);
     });
   };
 
@@ -186,6 +203,8 @@ function Wallet() {
       setSubName("");
       setSubAmount("");
       setSubNext("");
+    }).then((saved) => {
+      if (saved) setBillDialogOpen(false);
     });
   };
 
@@ -202,15 +221,132 @@ function Wallet() {
       });
       setBillName("");
       setBillAmount("");
+    }).then((saved) => {
+      if (saved) setBillDialogOpen(false);
     });
   };
 
   const reminders = useMemo(() => (summary ? remindersFor(summary) : []), [summary]);
-  const committed = summary ? committedThisMonth(summary) : 0;
   const planned = summary?.budget_total_cents ?? 0;
-  const leftToPlan = planned - committed;
-  const committedPercent = planned ? percent(committed, planned) : 0;
-  const activeSubscriptions = summary?.subscriptions.filter((entry) => entry.active).length ?? 0;
+
+  const panels: Record<Tab, React.ReactNode> | null = summary ? {
+    overview: (
+      <section className="wallet-card">
+        {reminders.length === 0 ? (
+          <EmptyState
+            icon={BellRing}
+            title="Nothing due soon"
+            copy="Add a bill or subscription to see its due date here."
+            action={<button type="button" className="wallet-text-button" onClick={() => openBillDialog("bill")}><Plus className="h-3.5 w-3.5" /> Add a bill</button>}
+          />
+        ) : (
+          <div className="wallet-bill-list">
+            {reminders.slice(0, 6).map((reminder) => (
+              <div className="wallet-bill-row" key={`${reminder.kind}-${reminder.id}`}>
+                <span className="wallet-bill-date"><strong>{formatShortDate(reminder.date).split(" ")[0]}</strong><small>{formatShortDate(reminder.date).split(" ")[1]}</small></span>
+                <div>
+                  <p>{reminder.name}</p>
+                  <span>{dueLabel(reminder.date)} · {reminder.kind === "bill" ? "Bill" : "Subscription"}</span>
+                </div>
+                <strong>{formatZAR(reminder.amount_cents)}</strong>
+                {reminder.kind === "bill" && reminder.bill && (
+                  <button type="button" onClick={() => void run(() => updateWalletBill(reminder.bill!.id, true))} disabled={busy} aria-label={`Mark ${reminder.name} paid`}>
+                    <Check className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    ),
+    budgets: (
+      <section className="wallet-card">
+        {summary.budgets.length === 0 ? (
+          <EmptyState
+            icon={WalletCards}
+            title="No budget yet"
+            copy="Choose a category and set its monthly limit."
+            action={<button type="button" className="wallet-text-button" onClick={openBudgetDialog}><Plus className="h-3.5 w-3.5" /> Add a budget</button>}
+          />
+        ) : (
+          <>
+            <div className="wallet-budget-list">
+              {summary.budgets.map((budget) => (
+                <div className="wallet-budget-row" key={budget.id}>
+                  <span className="wallet-budget-icon"><WalletCards className="h-4 w-4" /></span>
+                  <div>
+                    <strong>{budget.category}</strong>
+                    <span>Monthly budget</span>
+                  </div>
+                  <strong>{formatZAR(budget.limit_cents)}</strong>
+                  <button type="button" className="wallet-icon-button" onClick={() => void run(() => deleteWalletBudget(budget.id))} aria-label={`Delete ${budget.category} budget`}><Trash2 className="h-3.5 w-3.5" /></button>
+                </div>
+              ))}
+            </div>
+            <p className="wallet-budget-total">{formatZAR(planned)} total</p>
+          </>
+        )}
+      </section>
+    ),
+    bills: (
+      <section className="wallet-card">
+        <header className="wallet-card-head is-meta"><span className="wallet-card-note">{summary.upcoming_bills.length} upcoming</span></header>
+        {summary.bills.length === 0 ? (
+          <EmptyState
+            icon={CalendarDays}
+            title="No bills yet"
+            copy="Add a bill to track its due date and payment status."
+            action={<button type="button" className="wallet-text-button" onClick={() => openBillDialog("bill")}><Plus className="h-3.5 w-3.5" /> Add a bill</button>}
+          />
+        ) : (
+          <div className="wallet-bill-management">
+            {summary.bills.map((bill) => (
+              <div className={`wallet-bill-manage ${bill.paid ? "is-paid" : ""}`} key={bill.id}>
+                <span className="wallet-bill-date"><strong>{formatShortDate(bill.due_on).split(" ")[0]}</strong><small>{formatShortDate(bill.due_on).split(" ")[1]}</small></span>
+                <div><strong>{bill.name}</strong><span>{dueLabel(bill.due_on)} · {bill.repeat_rule}</span></div>
+                <strong>{formatZAR(bill.amount_cents)}</strong>
+                <button type="button" className={`wallet-pill-toggle ${bill.paid ? "is-on" : ""}`} onClick={() => void run(() => updateWalletBill(bill.id, !bill.paid))}>
+                  {bill.paid ? "Paid" : "Mark paid"}
+                </button>
+                <button type="button" className="wallet-icon-button" onClick={() => void run(() => deleteWalletBill(bill.id))} aria-label={`Delete ${bill.name}`}><Trash2 className="h-3.5 w-3.5" /></button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    ),
+    subscriptions: (
+      <section className="wallet-card">
+        {summary.subscriptions.length === 0 ? (
+          <EmptyState
+            icon={Repeat}
+            title="No subscriptions yet"
+            copy="Add a subscription to track its amount and next charge date."
+            action={<button type="button" className="wallet-text-button" onClick={() => openBillDialog("subscription")}><Plus className="h-3.5 w-3.5" /> Add a subscription</button>}
+          />
+        ) : (
+          <div className="wallet-sub-list">
+            {summary.subscriptions.map((sub) => (
+              <div className={`wallet-sub-row ${sub.active ? "" : "is-paused"}`} key={sub.id}>
+                {sub.next_charge_on ? (
+                  <span className="wallet-bill-date"><strong>{formatShortDate(sub.next_charge_on).split(" ")[0]}</strong><small>{formatShortDate(sub.next_charge_on).split(" ")[1]}</small></span>
+                ) : (
+                  <span className="wallet-sub-icon"><CreditCard className="h-4 w-4" /></span>
+                )}
+                <div><strong>{sub.name}</strong><span>{sub.next_charge_on ? `${dueLabel(sub.next_charge_on)} · ${sub.cycle}` : `${sub.cycle} · no date`}</span></div>
+                <strong>{formatZAR(sub.amount_cents)}</strong>
+                <button type="button" className={`wallet-pill-toggle ${sub.active ? "is-on" : ""}`} onClick={() => void run(() => updateWalletSubscription(sub.id, !sub.active))}>
+                  {sub.active ? "Active" : "Paused"}
+                </button>
+                <button type="button" className="wallet-icon-button" onClick={() => void run(() => deleteWalletSubscription(sub.id))} aria-label={`Delete ${sub.name}`}><Trash2 className="h-3.5 w-3.5" /></button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    ),
+  } : null;
 
   return (
     <div className="wallet-page">
@@ -219,8 +355,8 @@ function Wallet() {
         <header className="hub-page-heading">
           <h1>Wallet</h1>
           <div className="hub-page-actions">
-            <button type="button" className="dash-customise" onClick={() => setTab("budgets")}><Plus className="h-4 w-4" /> Add a budget</button>
-            <button type="button" className="dash-primary" onClick={() => setTab("bills")}><CalendarDays className="h-4 w-4" /> Add a bill</button>
+            <button type="button" className="dash-customise" onClick={openBudgetDialog}><Plus className="h-4 w-4" /> Add a budget</button>
+            <button type="button" className="dash-primary" onClick={() => openBillDialog("bill")}><CalendarDays className="h-4 w-4" /> Add a bill</button>
           </div>
         </header>
 
@@ -238,211 +374,37 @@ function Wallet() {
             <div className="dash-skeleton" />
           </div>
         ) : summary ? (
-          <>
-            <nav className="wallet-tabs" aria-label="Wallet sections">
-              {TABS.map((entry) => (
-                <button
-                  type="button"
-                  key={entry.id}
-                  className={tab === entry.id ? "is-active" : ""}
-                  onClick={() => setTab(entry.id)}
-                >
-                  <entry.icon className="h-4 w-4" /> {entry.label}
-                </button>
-              ))}
-            </nav>
-
-            {tab === "overview" && (
-              <div className="wallet-two-col">
-                <section className="wallet-card">
-                  <header className="wallet-card-head">
-                    <div>
-                      <h2>Upcoming payments</h2>
-                    </div>
-                    <button type="button" className="wallet-card-link" onClick={() => setTab("bills")}>Manage bills <ArrowRight className="h-3.5 w-3.5" /></button>
-                  </header>
-                  {reminders.length === 0 ? (
-                    <EmptyState
-                      icon={BellRing}
-                      title="Nothing due soon"
-                      copy="Add a bill or subscription to see its due date here."
-                      action={<button type="button" className="wallet-text-button" onClick={() => setTab("bills")}><Plus className="h-3.5 w-3.5" /> Add a bill</button>}
-                    />
-                  ) : (
-                    <div className="wallet-bill-list">
-                      {reminders.slice(0, 6).map((reminder) => (
-                        <div className="wallet-bill-row" key={`${reminder.kind}-${reminder.id}`}>
-                          <span className="wallet-bill-date"><strong>{formatShortDate(reminder.date).split(" ")[0]}</strong><small>{formatShortDate(reminder.date).split(" ")[1]}</small></span>
-                          <div>
-                            <p>{reminder.name}</p>
-                            <span>{dueLabel(reminder.date)} · {reminder.kind === "bill" ? "Bill" : "Subscription"}</span>
-                          </div>
-                          <strong>{formatZAR(reminder.amount_cents)}</strong>
-                          {reminder.kind === "bill" && reminder.bill && (
-                            <button type="button" onClick={() => void run(() => updateWalletBill(reminder.bill!.id, true))} disabled={busy} aria-label={`Mark ${reminder.name} paid`}>
-                              <Check className="h-4 w-4" />
-                            </button>
-                          )}
-                        </div>
-                      ))}
+          <div className="wallet-sections">
+            {TABS.map((entry) => {
+              const isActive = tab === entry.id;
+              const isOpen = isActive && !collapsed;
+              return (
+                <section className={`wallet-section ${isOpen ? "is-open" : ""}`} key={entry.id}>
+                  <button
+                    type="button"
+                    className="wallet-section-toggle"
+                    aria-expanded={isOpen}
+                    aria-controls={`wallet-panel-${entry.id}`}
+                    onClick={() => {
+                      if (isActive) setCollapsed((value) => !value);
+                      else openTab(entry.id);
+                    }}
+                  >
+                    <span className="wallet-section-label">
+                      <span className="wallet-section-icon"><entry.icon /></span>
+                      {entry.label}
+                    </span>
+                    <ChevronDown className={isOpen ? "is-open" : ""} size={18} />
+                  </button>
+                  {isOpen && (
+                    <div id={`wallet-panel-${entry.id}`} className="wallet-section-panel">
+                      {panels?.[entry.id]}
                     </div>
                   )}
                 </section>
-
-                <section className="wallet-card">
-                  <header className="wallet-card-head">
-                    <div>
-                      <h2>{summary.month_label}</h2>
-                    </div>
-                    <button type="button" className="wallet-card-link" onClick={() => setTab("budgets")}>Edit budget <ArrowRight className="h-3.5 w-3.5" /></button>
-                  </header>
-                  {planned === 0 && summary.bills.length === 0 && activeSubscriptions === 0 ? (
-                    <EmptyState
-                      icon={WalletCards}
-                      title="No budget yet"
-                      copy="Add a monthly budget to compare planned spending with bills and subscriptions."
-                      action={<button type="button" className="wallet-text-button" onClick={() => setTab("budgets")}><Plus className="h-3.5 w-3.5" /> Add a budget</button>}
-                    />
-                  ) : (
-                    <>
-                      <div className="wallet-plan-rows">
-                        <div><span>Budget planned</span><strong>{formatZAR(planned)}</strong></div>
-                        <div><span>Committed this month</span><strong>{formatZAR(committed)}</strong></div>
-                        <div><span>Left to plan</span><strong className={planned && leftToPlan < 0 ? "is-negative" : ""}>{planned ? formatZAR(leftToPlan) : "Not set"}</strong></div>
-                        <div><span>Subscriptions per month</span><strong>{formatZAR(summary.subscription_monthly_cents)}</strong></div>
-                      </div>
-                      {planned > 0 && (
-                        <div className="wallet-plan-track-wrap">
-                          <div className="wallet-progress is-sage">
-                            <span style={{ width: `${Math.min(100, committedPercent)}%` }} />
-                          </div>
-                          <small>{committedPercent}% of your budget is committed</small>
-                        </div>
-                      )}
-                    </>
-                  )}
-                </section>
-              </div>
-            )}
-
-            {tab === "budgets" && (
-              <div className="wallet-two-col">
-                <form className="wallet-form" onSubmit={addBudget}>
-                  <div className="wallet-form-head"><div><h2>Add a budget</h2></div></div>
-                  <div className="wallet-form-grid is-single">
-                    <Field label="Category">
-                      <select className="wallet-input" value={budgetCategory} onChange={(e) => setBudgetCategory(e.target.value)}>
-                        {WALLET_CATEGORIES.map((category) => <option key={category}>{category}</option>)}
-                      </select>
-                    </Field>
-                    <Field label="Planned amount"><input className="wallet-input" value={budgetAmount} onChange={(e) => setBudgetAmount(e.target.value)} placeholder="R 0" inputMode="decimal" required /></Field>
-                  </div>
-                  <button type="submit" className="wallet-submit" disabled={busy || !parseZAR(budgetAmount)}><Plus className="h-4 w-4" /> Save budget</button>
-                  <p className="wallet-form-note"><ShieldCheck className="h-3.5 w-3.5" /> Bills and subscriptions count against your budget.</p>
-                </form>
-                <section className="wallet-card">
-                  <header className="wallet-card-head"><div><h2>{summary.month_label} budget</h2></div><span className="wallet-card-note">{formatZAR(planned)} total</span></header>
-                  {summary.budgets.length === 0 ? (
-                    <EmptyState icon={WalletCards} title="No budget yet" copy="Choose a category and set its monthly limit." />
-                  ) : (
-                    <div className="wallet-budget-list">
-                      {summary.budgets.map((budget) => (
-                        <div className="wallet-budget-row" key={budget.id}>
-                          <div className="wallet-budget-top">
-                            <strong>{budget.category}</strong>
-                            <span>{formatZAR(budget.limit_cents)} planned</span>
-                            <button type="button" className="wallet-icon-button" onClick={() => void run(() => deleteWalletBudget(budget.id))} aria-label={`Delete ${budget.category} budget`}><Trash2 className="h-3.5 w-3.5" /></button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </section>
-              </div>
-            )}
-
-            {tab === "subscriptions" && (
-              <div className="wallet-two-col">
-                <form className="wallet-form" onSubmit={addSubscription}>
-                  <div className="wallet-form-head"><div><h2>Add a subscription</h2></div></div>
-                  <div className="wallet-form-grid is-single">
-                    <Field label="Name"><input className="wallet-input" value={subName} onChange={(e) => setSubName(e.target.value)} placeholder="Music, internet, gym…" maxLength={80} required /></Field>
-                    <Field label="Amount"><input className="wallet-input" value={subAmount} onChange={(e) => setSubAmount(e.target.value)} placeholder="R 0" inputMode="decimal" required /></Field>
-                    <Field label="Cycle">
-                      <select className="wallet-input" value={subCycle} onChange={(e) => setSubCycle(e.target.value as "monthly" | "yearly")}>
-                        <option value="monthly">Monthly</option>
-                        <option value="yearly">Yearly</option>
-                      </select>
-                    </Field>
-                    <Field label="Next charge" hint="Next charge date"><input className="wallet-input" type="date" value={subNext} onChange={(e) => setSubNext(e.target.value)} /></Field>
-                  </div>
-                  <button type="submit" className="wallet-submit" disabled={busy || !parseZAR(subAmount) || !subName.trim()}><Plus className="h-4 w-4" /> Add subscription</button>
-                </form>
-                <section className="wallet-card">
-                  <header className="wallet-card-head"><div><h2>Subscriptions</h2></div><span className="wallet-card-note">{formatZAR(summary.subscription_monthly_cents)}/mo</span></header>
-                  {summary.subscriptions.length === 0 ? (
-                    <EmptyState icon={Repeat} title="No subscriptions yet" copy="Add a subscription to track its amount and next charge date." />
-                  ) : (
-                    <div className="wallet-sub-list">
-                      {summary.subscriptions.map((sub) => (
-                        <div className={`wallet-sub-row ${sub.active ? "" : "is-paused"}`} key={sub.id}>
-                          <span className="wallet-sub-icon"><CreditCard className="h-4 w-4" /></span>
-                          <div><strong>{sub.name}</strong><span>{sub.cycle} · {sub.next_charge_on ? `next ${formatShortDate(sub.next_charge_on)}` : "no date"}</span></div>
-                          <strong>{formatZAR(sub.amount_cents)}</strong>
-                          <button type="button" className={`wallet-pill-toggle ${sub.active ? "is-on" : ""}`} onClick={() => void run(() => updateWalletSubscription(sub.id, !sub.active))}>
-                            {sub.active ? "Active" : "Paused"}
-                          </button>
-                          <button type="button" className="wallet-icon-button" onClick={() => void run(() => deleteWalletSubscription(sub.id))} aria-label={`Delete ${sub.name}`}><Trash2 className="h-3.5 w-3.5" /></button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </section>
-              </div>
-            )}
-
-            {tab === "bills" && (
-              <div className="wallet-two-col">
-                <form className="wallet-form" onSubmit={addBill}>
-                  <div className="wallet-form-head"><div><h2>Add a bill</h2></div></div>
-                  <div className="wallet-form-grid is-single">
-                    <Field label="Name"><input className="wallet-input" value={billName} onChange={(e) => setBillName(e.target.value)} placeholder="Electricity, rent, internet…" maxLength={80} required /></Field>
-                    <Field label="Amount"><input className="wallet-input" value={billAmount} onChange={(e) => setBillAmount(e.target.value)} placeholder="R 0" inputMode="decimal" required /></Field>
-                    <Field label="Due date" hint="Bill due date"><input className="wallet-input" type="date" value={billDue} onChange={(e) => setBillDue(e.target.value)} required /></Field>
-                    <Field label="Repeats">
-                      <select className="wallet-input" value={billRepeat} onChange={(e) => setBillRepeat(e.target.value as "once" | "monthly" | "yearly")}>
-                        <option value="once">Once</option>
-                        <option value="monthly">Monthly</option>
-                        <option value="yearly">Yearly</option>
-                      </select>
-                    </Field>
-                  </div>
-                  <button type="submit" className="wallet-submit" disabled={busy || !parseZAR(billAmount) || !billName.trim()}><Plus className="h-4 w-4" /> Add bill</button>
-                </form>
-                <section className="wallet-card">
-                  <header className="wallet-card-head"><div><h2>Bills</h2></div><span className="wallet-card-note">{summary.upcoming_bills.length} upcoming</span></header>
-                  {summary.bills.length === 0 ? (
-                    <EmptyState icon={CalendarDays} title="No bills yet" copy="Add a bill to track its due date and payment status." />
-                  ) : (
-                    <div className="wallet-bill-management">
-                      {summary.bills.map((bill) => (
-                        <div className={`wallet-bill-manage ${bill.paid ? "is-paid" : ""}`} key={bill.id}>
-                          <span className="wallet-bill-date"><strong>{formatShortDate(bill.due_on).split(" ")[0]}</strong><small>{formatShortDate(bill.due_on).split(" ")[1]}</small></span>
-                          <div><strong>{bill.name}</strong><span>{dueLabel(bill.due_on)} · {bill.repeat_rule}</span></div>
-                          <strong>{formatZAR(bill.amount_cents)}</strong>
-                          <button type="button" className={`wallet-pill-toggle ${bill.paid ? "is-on" : ""}`} onClick={() => void run(() => updateWalletBill(bill.id, !bill.paid))}>
-                            {bill.paid ? "Paid" : "Mark paid"}
-                          </button>
-                          <button type="button" className="wallet-icon-button" onClick={() => void run(() => deleteWalletBill(bill.id))} aria-label={`Delete ${bill.name}`}><Trash2 className="h-3.5 w-3.5" /></button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </section>
-              </div>
-            )}
-
-          </>
+              );
+            })}
+          </div>
         ) : (
           <div className="wallet-error">
             <Landmark className="h-6 w-6" />
@@ -452,6 +414,102 @@ function Wallet() {
         )}
 
       </main>
+
+      {budgetDialogOpen && (
+        <div className="engage-modal-backdrop" role="presentation" onClick={() => setBudgetDialogOpen(false)}>
+          <form
+            className="engage-modal wallet-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="wallet-budget-dialog-title"
+            onClick={(event) => event.stopPropagation()}
+            onSubmit={addBudget}
+          >
+            <div className="engage-modal-head">
+              <div>
+                <h2 id="wallet-budget-dialog-title">Add a budget</h2>
+              </div>
+              <button type="button" onClick={() => setBudgetDialogOpen(false)} aria-label="Close"><X className="h-4 w-4" /></button>
+            </div>
+            <p className="engage-modal-lede">Set a monthly spending limit for a category.</p>
+            <div className="wallet-form-grid is-single wallet-dialog-grid">
+              <Field label="Category">
+                <input className="wallet-input" value={budgetCategory} onChange={(e) => setBudgetCategory(e.target.value)} placeholder="e.g. Groceries" required />
+              </Field>
+              <Field label="Amount"><input className="wallet-input" value={budgetAmount} onChange={(e) => setBudgetAmount(e.target.value)} placeholder="R 0" inputMode="decimal" required /></Field>
+            </div>
+            {error && <p className="wallet-dialog-error">{error}</p>}
+            <div className="engage-modal-actions">
+              <button type="button" className="dash-customise" onClick={() => setBudgetDialogOpen(false)}>Cancel</button>
+              <button type="submit" className="dash-primary" disabled={busy || !parseZAR(budgetAmount) || !budgetCategory.trim()}>{busy ? "Saving…" : "Save budget"}</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {billDialogOpen && (
+        <div className="engage-modal-backdrop" role="presentation" onClick={() => setBillDialogOpen(false)}>
+          <form
+            className="engage-modal wallet-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="wallet-bill-dialog-title"
+            onClick={(event) => event.stopPropagation()}
+            onSubmit={addKind === "bill" ? addBill : addSubscription}
+          >
+            <div className="engage-modal-head">
+              <div>
+                <h2 id="wallet-bill-dialog-title">{addKind === "bill" ? "Add a bill" : "Add a subscription"}</h2>
+              </div>
+              <button type="button" onClick={() => setBillDialogOpen(false)} aria-label="Close"><X className="h-4 w-4" /></button>
+            </div>
+            <p className="engage-modal-lede">Enter the details and classify this as a bill or a subscription.</p>
+            <div className="wallet-kind-toggle wallet-dialog-kind" role="group" aria-label="Classify as a bill or subscription">
+              <button type="button" className={addKind === "bill" ? "is-active" : ""} aria-pressed={addKind === "bill"} onClick={() => setAddKind("bill")}>Bill</button>
+              <button type="button" className={addKind === "subscription" ? "is-active" : ""} aria-pressed={addKind === "subscription"} onClick={() => setAddKind("subscription")}>Subscription</button>
+            </div>
+            <div className="wallet-form-grid is-single wallet-dialog-grid">
+              {addKind === "bill" ? (
+                <>
+                  <Field label="Name"><input className="wallet-input" value={billName} onChange={(e) => setBillName(e.target.value)} placeholder="Electricity, rent, internet…" maxLength={80} required /></Field>
+                  <Field label="Amount"><input className="wallet-input" value={billAmount} onChange={(e) => setBillAmount(e.target.value)} placeholder="R 0" inputMode="decimal" required /></Field>
+                  <Field label="Due date"><input className="wallet-input" type="date" value={billDue} onChange={(e) => setBillDue(e.target.value)} required /></Field>
+                  <Field label="Repeats">
+                    <select className="wallet-input" value={billRepeat} onChange={(e) => setBillRepeat(e.target.value as "once" | "monthly" | "yearly")}>
+                      <option value="once">Once</option>
+                      <option value="monthly">Monthly</option>
+                      <option value="yearly">Yearly</option>
+                    </select>
+                  </Field>
+                </>
+              ) : (
+                <>
+                  <Field label="Name"><input className="wallet-input" value={subName} onChange={(e) => setSubName(e.target.value)} placeholder="Music, internet, gym…" maxLength={80} required /></Field>
+                  <Field label="Amount"><input className="wallet-input" value={subAmount} onChange={(e) => setSubAmount(e.target.value)} placeholder="R 0" inputMode="decimal" required /></Field>
+                  <Field label="Cycle">
+                    <select className="wallet-input" value={subCycle} onChange={(e) => setSubCycle(e.target.value as "monthly" | "yearly")}>
+                      <option value="monthly">Monthly</option>
+                      <option value="yearly">Yearly</option>
+                    </select>
+                  </Field>
+                  <Field label="Next charge"><input className="wallet-input" type="date" value={subNext} onChange={(e) => setSubNext(e.target.value)} /></Field>
+                </>
+              )}
+            </div>
+            {error && <p className="wallet-dialog-error">{error}</p>}
+            <div className="engage-modal-actions">
+              <button type="button" className="dash-customise" onClick={() => setBillDialogOpen(false)}>Cancel</button>
+              <button
+                type="submit"
+                className="dash-primary"
+                disabled={busy || (addKind === "bill" ? !parseZAR(billAmount) || !billName.trim() : !parseZAR(subAmount) || !subName.trim())}
+              >
+                {busy ? "Saving…" : addKind === "bill" ? "Add bill" : "Add subscription"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

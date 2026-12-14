@@ -268,7 +268,16 @@ def remove_member(db: Session, crew_id: UUID, user_id: UUID, member_id: UUID) ->
     if target is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Member not found")
     if target.role == "owner" and member_id == user_id:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Transfer or delete the crew instead of leaving")
+        remaining = db.scalars(
+            select(CrewMember)
+            .where(CrewMember.crew_id == crew_id, CrewMember.user_id != member_id)
+            .order_by(CrewMember.joined_at, CrewMember.user_id)
+        ).all()
+        if not remaining:
+            db.delete(crew)
+            db.commit()
+            return
+        remaining[0].role = "owner"
     db.delete(target)
     if crew.conversation_id:
         participant = db.scalar(

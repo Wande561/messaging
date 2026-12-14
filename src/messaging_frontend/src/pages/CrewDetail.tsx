@@ -1,70 +1,48 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
-  CalendarDays,
   Check,
   ChevronLeft,
   Disc3,
   ImagePlus,
-  ListChecks,
+  LogOut,
   MessageSquare,
   Music2,
   MoreVertical,
-  PiggyBank,
   Plus,
   Send,
   Sparkles,
-  Trash2,
   Trophy,
   Users,
-  Vote,
   X,
 } from "lucide-react";
 import { AppNav } from "@/components/AppNav";
+import { useAuth } from "@/context/AppContext";
 import { useRealtime } from "@/hooks/useRealtime";
 import {
-  addCrewBucketItem,
   addCrewMember,
-  addCrewMilestone,
   addCrewPotEntry,
   addCrewReelItem,
-  addCrewTradition,
-  createCrewPlan,
-  createCrewPoll,
-  deleteCrewBucketItem,
   getCrew,
   getCrewAux,
-  getCrewBucket,
-  getCrewMilestones,
-  getCrewPlans,
-  getCrewPolls,
   getCrewPot,
   getCrewRecap,
   getCrewReel,
-  getCrewTraditions,
   getConversationMessages,
   sendConversationMessage,
   mediaUrl,
   reactCrewAux,
-  rsvpCrewPlan,
+  removeCrewMember,
   searchUsers,
   shareCrewAux,
-  toggleCrewBucketItem,
-  updateCrewPlan,
   uploadAttachment,
-  voteCrewPoll,
 } from "@/lib/api";
 import type {
   AuxToday,
-  CrewBucketItem,
   CrewDetail,
-  CrewMilestone,
-  CrewPlan,
-  CrewPoll,
   CrewPotSummary,
   CrewRecap,
   CrewReelItem,
-  CrewTradition,
   UserSearchResult,
   ChatMessage,
   RealtimeEvent,
@@ -80,26 +58,22 @@ function initials(value: string) {
   return value.split(/\s+/).map((part) => part[0] ?? "").join("").slice(0, 2).toUpperCase();
 }
 
-type Tab = "home" | "plans" | "pot" | "aux" | "reel" | "chat" | "recap" | "life";
+type Tab = "home" | "pot" | "aux" | "reel" | "chat" | "recap";
 
 const QUICK_SECTIONS: Array<{ label: string; tab: Tab }> = [
-  { label: "Plans", tab: "plans" },
   { label: "Pot", tab: "pot" },
   { label: "Pass the Aux", tab: "aux" },
   { label: "Reel", tab: "reel" },
-  { label: "Crew life", tab: "life" },
 ];
 
-function formatDateTime(value: string | null) {
-  if (!value) return "Date to be decided";
-  return new Date(value).toLocaleString("en-ZA", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
+const SECTION_TITLES: Record<Tab, string> = {
+  home: "Crew home",
+  pot: "Pot",
+  aux: "Pass the Aux",
+  reel: "Reel",
+  chat: "Crew chat",
+  recap: "Recap",
+};
 
 function formatMonth(value: string) {
   const [year, month] = value.split("-").map(Number);
@@ -107,13 +81,6 @@ function formatMonth(value: string) {
     month: "long",
     year: "numeric",
   });
-}
-
-function toDateTimeInput(value: string | null) {
-  if (!value) return "";
-  const date = new Date(value);
-  const pad = (part: number) => String(part).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 function AuxCard({
@@ -168,28 +135,17 @@ function AuxCard({
 
   return (
     <section className="crew-aux">
-      <div className="crew-aux-head">
-        <div>
-          <p className="dash-eyebrow">Pass the Aux</p>
-          <h2>Daily song</h2>
-        </div>
-        <span className="crew-aux-meta">
-          <Music2 className="h-3.5 w-3.5" />
-          {aux.month_song_count} this month
-        </span>
-      </div>
-
       {aux.entry ? (
         <div className="aux-now">
           <div className="aux-now-art">
             {aux.entry.cover_url ? (
               <img src={aux.entry.cover_url} alt="" />
             ) : (
-              <Disc3 className="h-10 w-10" />
+              <Disc3 className="h-7 w-7" />
             )}
           </div>
           <div className="aux-now-copy">
-            <span className="aux-now-label">Today&apos;s aux · {formatDate(aux.entry.for_date)}</span>
+            <span className="aux-now-label">Today · {formatDate(aux.entry.for_date)}</span>
             <h3>{aux.entry.song_title}</h3>
             <p>{aux.entry.artist || "Unknown artist"} · passed by {aux.entry.user_name}</p>
             <div className="aux-reactions">
@@ -213,11 +169,6 @@ function AuxCard({
         </div>
       ) : aux.is_my_turn ? (
         <form className="aux-share" onSubmit={share}>
-          <div className="aux-share-copy">
-            <span className="aux-turn-badge">Your turn</span>
-            <h3>Add today&apos;s song</h3>
-            <p>Choose one song for the crew today.</p>
-          </div>
           <div className="aux-share-fields">
             <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Song title" maxLength={160} aria-label="Song title" />
             <input value={artist} onChange={(event) => setArtist(event.target.value)} placeholder="Artist" maxLength={160} aria-label="Artist" />
@@ -230,11 +181,8 @@ function AuxCard({
         </form>
       ) : (
         <div className="aux-waiting">
-          <span className="aux-waiting-icon"><Music2 className="h-6 w-6" /></span>
-          <div>
-            <h3>{aux.turn_user_name ?? "Someone"} added today&apos;s song.</h3>
-            <p>You can add the next song when it&apos;s your turn.</p>
-          </div>
+          <h3>{aux.turn_user_name ?? "Someone"} is up next</h3>
+          <p>You can add a song when it&apos;s your turn.</p>
         </div>
       )}
 
@@ -248,7 +196,7 @@ function AuxCard({
             {aux.playlist.map((entry) => (
               <div key={entry.id} className="aux-playlist-row">
                 <span className="aux-playlist-art">
-                  {entry.cover_url ? <img src={entry.cover_url} alt="" /> : <Music2 className="h-3.5 w-3.5" />}
+                  {entry.cover_url ? <img src={entry.cover_url} alt="" /> : <Music2 className="h-4 w-4" />}
                 </span>
                 <div>
                   <strong>{entry.song_title}</strong>
@@ -264,7 +212,7 @@ function AuxCard({
       {aux.month_playlist.length > 0 && (
         <details className="aux-month">
           <summary>
-            <span><Sparkles className="h-3.5 w-3.5" /> Songs this month</span>
+            <span>Songs this month</span>
             <small>{aux.month_playlist.length} {aux.month_playlist.length === 1 ? "song" : "songs"}</small>
           </summary>
           {aux.month_artists.length > 0 && <p className="aux-month-artists">{aux.month_artists.join(" · ")}</p>}
@@ -272,7 +220,7 @@ function AuxCard({
             {aux.month_playlist.map((entry) => (
               <div key={entry.id} className="aux-playlist-row">
                 <span className="aux-playlist-art">
-                  {entry.cover_url ? <img src={entry.cover_url} alt="" /> : <Music2 className="h-3.5 w-3.5" />}
+                  {entry.cover_url ? <img src={entry.cover_url} alt="" /> : <Music2 className="h-4 w-4" />}
                 </span>
                 <div>
                   <strong>{entry.song_title}</strong>
@@ -507,21 +455,114 @@ function CrewConversationPreview({ conversationId }: { conversationId: string | 
   );
 }
 
+function CrewSectionDialog({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [onClose]);
+
+  return (
+    <div className="engage-modal-backdrop crew-section-backdrop" role="presentation" onClick={onClose}>
+      <section
+        className="engage-modal crew-sections-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="engage-modal-head">
+          <div>
+            <h2>{title}</h2>
+          </div>
+          <button type="button" onClick={onClose} aria-label={`Close ${title}`}>
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="crew-sections-body">{children}</div>
+      </section>
+    </div>
+  );
+}
+
+function CrewDangerDialog({
+  title,
+  description,
+  confirmLabel,
+  busy,
+  error,
+  onCancel,
+  onConfirm,
+}: {
+  title: string;
+  description: string;
+  confirmLabel: string;
+  busy: boolean;
+  error: string;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <div className="engage-modal-backdrop" role="presentation" onClick={onCancel}>
+      <section
+        className="engage-modal crew-dialog crew-danger-dialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-label={title}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="engage-modal-head">
+          <div>
+            <h2>{title}</h2>
+          </div>
+          <button type="button" onClick={onCancel} aria-label="Close">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <p className="engage-modal-lede">{description}</p>
+        {error && <p className="crew-error" role="alert">{error}</p>}
+        <div className="engage-modal-actions">
+          <button type="button" className="dash-secondary" onClick={onCancel} disabled={busy}>Cancel</button>
+          <button type="button" className="dash-primary crew-danger-confirm" onClick={onConfirm} disabled={busy}>
+            {busy ? "Working…" : confirmLabel}
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 function CrewDetailPage() {
   const { crewId = "" } = useParams();
+  const { currentUser } = useAuth();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const sectionMenuRef = useRef<HTMLDetailsElement>(null);
-  const tab = (params.get("tab") as Tab) || "home";
+  const requestedTab = params.get("tab");
+  const tab: Tab = requestedTab && Object.prototype.hasOwnProperty.call(SECTION_TITLES, requestedTab) ? requestedTab as Tab : "home";
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const [crewActionBusy, setCrewActionBusy] = useState(false);
+  const [crewActionError, setCrewActionError] = useState("");
 
   const [crew, setCrew] = useState<CrewDetail | null>(null);
   const [aux, setAux] = useState<AuxToday | null>(null);
-  const [plans, setPlans] = useState<CrewPlan[]>([]);
   const [pot, setPot] = useState<CrewPotSummary | null>(null);
   const [reel, setReel] = useState<CrewReelItem[]>([]);
-  const [bucket, setBucket] = useState<CrewBucketItem[]>([]);
-  const [polls, setPolls] = useState<CrewPoll[]>([]);
-  const [milestones, setMilestones] = useState<CrewMilestone[]>([]);
-  const [traditions, setTraditions] = useState<CrewTradition[]>([]);
   const [recap, setRecap] = useState<CrewRecap | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -557,25 +598,15 @@ function CrewDetailPage() {
         setCrew(detail);
         const results = await Promise.allSettled([
           getCrewAux(crewId),
-          getCrewPlans(crewId),
           getCrewPot(crewId),
           getCrewReel(crewId),
-          getCrewBucket(crewId),
-          getCrewPolls(crewId),
-          getCrewMilestones(crewId),
-          getCrewTraditions(crewId),
           getCrewRecap(crewId),
         ]);
         if (cancelled) return;
-        const [auxResult, plansResult, potResult, reelResult, bucketResult, pollsResult, milestonesResult, traditionsResult, recapResult] = results;
+        const [auxResult, potResult, reelResult, recapResult] = results;
         if (auxResult.status === "fulfilled") setAux(auxResult.value);
-        if (plansResult.status === "fulfilled") setPlans(plansResult.value);
         if (potResult.status === "fulfilled") setPot(potResult.value);
         if (reelResult.status === "fulfilled") setReel(reelResult.value);
-        if (bucketResult.status === "fulfilled") setBucket(bucketResult.value);
-        if (pollsResult.status === "fulfilled") setPolls(pollsResult.value);
-        if (milestonesResult.status === "fulfilled") setMilestones(milestonesResult.value);
-        if (traditionsResult.status === "fulfilled") setTraditions(traditionsResult.value);
         if (recapResult.status === "fulfilled") setRecap(recapResult.value);
       })
       .catch((err) => {
@@ -597,6 +628,23 @@ function CrewDetailPage() {
   };
 
   const memberIds = useMemo(() => crew?.members.map((member) => member.id) ?? [], [crew]);
+  const nextLead = crew?.role === "owner" ? crew.members.find((member) => member.id !== currentUser?.id) : undefined;
+  const leaveCrew = async () => {
+    if (!currentUser) {
+      setCrewActionError("Please sign in again to leave this crew.");
+      return;
+    }
+    setCrewActionBusy(true);
+    setCrewActionError("");
+    try {
+      await removeCrewMember(crewId, currentUser.id);
+      navigate("/crews");
+    } catch (err) {
+      setCrewActionError(err instanceof Error ? err.message : "Unable to leave this crew.");
+    } finally {
+      setCrewActionBusy(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -629,7 +677,7 @@ function CrewDetailPage() {
   return (
     <div className="crews-page">
       <AppNav />
-      <main className={`crews-shell crew-detail-shell ${tab === "home" ? "crew-chat-shell" : ""}`}>
+      <main className="crews-shell crew-detail-shell crew-chat-shell">
         <div className="crew-detail-topline">
           <Link to="/crews" className="crew-back"><ChevronLeft className="h-3.5 w-3.5" /> All crews</Link>
           <details ref={sectionMenuRef} className="crew-section-menu">
@@ -654,6 +702,11 @@ function CrewDetailPage() {
                   {section.label}
                 </button>
               ))}
+              <button type="button" className="crew-section-danger" onClick={() => {
+                setConfirmLeave(true);
+                setCrewActionError("");
+                if (sectionMenuRef.current) sectionMenuRef.current.open = false;
+              }}><LogOut className="h-3.5 w-3.5" /> Leave crew</button>
             </div>
           </details>
         </div>
@@ -668,8 +721,7 @@ function CrewDetailPage() {
           </div>
         </header>
 
-        {tab === "home" && (
-          <div className="crew-home">
+        <div className="crew-home">
             <div className="crew-home-layout">
               <section className="crew-home-members">
                 <div className="crew-members">
@@ -686,48 +738,49 @@ function CrewDetailPage() {
               </section>
               <CrewConversationPreview conversationId={crew.conversation_id} />
             </div>
-          </div>
-        )}
+        </div>
 
-        {tab === "aux" && <AuxCard crewId={crewId} aux={aux} onChange={setAux} />}
-        {tab === "plans" && <PlansTab crewId={crewId} plans={plans} setPlans={setPlans} />}
-        {tab === "pot" && <PotTab crewId={crewId} pot={pot} setPot={setPot} />}
-        {tab === "reel" && <ReelTab crewId={crewId} reel={reel} setReel={setReel} />}
-        {tab === "chat" && (
-          <section className="crew-panel crew-chat-panel">
-            <span className="crew-chat-icon"><Send className="h-7 w-7" /></span>
-            <h2>Crew chat</h2>
-            <p>Send messages and share photos with crew members.</p>
-            {crew.conversation_id ? (
-              <Link className="dash-primary" to={`/chat?c=${crew.conversation_id}`}><Send className="h-4 w-4" /> Open crew chat</Link>
-            ) : (
-              <p className="crew-muted">No chat is set up for this crew.</p>
+        {tab !== "home" && (
+          <CrewSectionDialog title={SECTION_TITLES[tab]} onClose={() => setTab("home")}>
+            {tab === "aux" && <AuxCard crewId={crewId} aux={aux} onChange={setAux} />}
+            {tab === "pot" && <PotTab crewId={crewId} pot={pot} setPot={setPot} />}
+            {tab === "reel" && <ReelTab crewId={crewId} reel={reel} setReel={setReel} />}
+            {tab === "chat" && (
+              <section className="crew-panel crew-chat-panel">
+                <span className="crew-chat-icon"><Send className="h-7 w-7" /></span>
+                <h2>Crew chat</h2>
+                <p>Send messages and share photos with crew members.</p>
+                {crew.conversation_id ? (
+                  <Link className="dash-primary" to={`/chat?c=${crew.conversation_id}`}><Send className="h-4 w-4" /> Open crew chat</Link>
+                ) : (
+                  <p className="crew-muted">No chat is set up for this crew.</p>
+                )}
+                <div className="crew-chat-people">
+                  {crew.members.map((member) => (
+                    <span key={member.id} className="crew-chat-person">
+                      {member.avatar_url ? <img src={mediaUrl(member.avatar_url) ?? undefined} alt="" /> : member.display_name.charAt(0)}
+                      {member.display_name.split(" ")[0]}
+                    </span>
+                  ))}
+                </div>
+              </section>
             )}
-            <div className="crew-chat-people">
-              {crew.members.map((member) => (
-                <span key={member.id} className="crew-chat-person">
-                  {member.avatar_url ? <img src={mediaUrl(member.avatar_url) ?? undefined} alt="" /> : member.display_name.charAt(0)}
-                  {member.display_name.split(" ")[0]}
-                </span>
-              ))}
-            </div>
-          </section>
-        )}
-        {tab === "recap" && <RecapTab recap={recap} />}
-        {tab === "life" && (
-          <LifeTab
-            crewId={crewId}
-            bucket={bucket}
-            setBucket={setBucket}
-            polls={polls}
-            setPolls={setPolls}
-            milestones={milestones}
-            setMilestones={setMilestones}
-            traditions={traditions}
-            setTraditions={setTraditions}
-          />
+            {tab === "recap" && <RecapTab recap={recap} />}
+          </CrewSectionDialog>
         )}
       </main>
+
+      {confirmLeave && (
+        <CrewDangerDialog
+          title="Leave this crew?"
+          description={crew.role === "owner" ? nextLead ? `You will lose access to this crew's chat, plans, pot, reel and crew life. ${nextLead.display_name} will become the lead.` : "You will lose access to this crew. Because you're the only member, the crew will be removed." : "You will lose access to this crew's chat, plans, pot, reel and crew life. You can only rejoin if someone invites you again."}
+          confirmLabel="Leave crew"
+          busy={crewActionBusy}
+          error={crewActionError}
+          onCancel={() => { if (!crewActionBusy) { setConfirmLeave(false); setCrewActionError(""); } }}
+          onConfirm={() => void leaveCrew()}
+        />
+      )}
 
       {inviting && (
         <InviteDialog
@@ -740,116 +793,6 @@ function CrewDetailPage() {
           }}
         />
       )}
-    </div>
-  );
-}
-
-function PlansTab({
-  crewId,
-  plans,
-  setPlans,
-}: {
-  crewId: string;
-  plans: CrewPlan[];
-  setPlans: (next: CrewPlan[]) => void;
-}) {
-  const [title, setTitle] = useState("");
-  const [location, setLocation] = useState("");
-  const [startsAt, setStartsAt] = useState("");
-  const [description, setDescription] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  const create = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!title.trim()) return;
-    setBusy(true);
-    setError("");
-    try {
-      const plan = await createCrewPlan(crewId, {
-        title: title.trim(),
-        description: description.trim() || null,
-        location: location.trim() || null,
-        starts_at: startsAt ? new Date(startsAt).toISOString() : null,
-        status: startsAt ? "confirmed" : "idea",
-      });
-      setPlans([plan, ...plans]);
-      setTitle("");
-      setLocation("");
-      setStartsAt("");
-      setDescription("");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to add this plan.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const rsvp = async (plan: CrewPlan, status: "going" | "maybe" | "out") => {
-    try {
-      const next = await rsvpCrewPlan(crewId, plan.id, status);
-      setPlans(plans.map((item) => item.id === plan.id ? next : item));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to update your RSVP.");
-    }
-  };
-
-  const toggleDone = async (plan: CrewPlan) => {
-    try {
-      const next = await updateCrewPlan(crewId, plan.id, { status: plan.status === "done" ? "confirmed" : "done" });
-      setPlans(plans.map((item) => item.id === plan.id ? next : item));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to update this plan.");
-    }
-  };
-
-  return (
-    <div className="crew-two-col">
-      <section className="crew-panel">
-        <div className="crew-panel-head"><div><p className="dash-eyebrow">Plans</p><h2>Add a plan</h2></div><CalendarDays className="h-4 w-4" /></div>
-        <form className="crew-form" onSubmit={create}>
-          <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="What is the plan?" maxLength={120} />
-          <input value={location} onChange={(event) => setLocation(event.target.value)} placeholder="Where?" maxLength={160} />
-          <input type="datetime-local" value={startsAt} onChange={(event) => setStartsAt(event.target.value)} aria-label="When" />
-          <textarea value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Anything the crew should know" rows={2} maxLength={2000} />
-          <button type="submit" className="dash-primary" disabled={busy}><Plus className="h-4 w-4" /> {busy ? "Adding…" : "Add plan"}</button>
-        </form>
-        {error && <p className="crew-error">{error}</p>}
-      </section>
-
-      <section className="crew-panel">
-        <div className="crew-panel-head"><div><p className="dash-eyebrow">Plans</p><h2>All plans</h2></div><span>{plans.length}</span></div>
-        {plans.length === 0 ? (
-          <p className="crew-muted">No plans yet.</p>
-        ) : (
-          <div className="crew-list">
-            {plans.map((plan) => (
-              <article key={plan.id} className={`crew-plan ${plan.status === "done" ? "is-done" : ""}`}>
-                <div className="crew-plan-top">
-                  <span className={`crew-status crew-status-${plan.status}`}>{plan.status}</span>
-                  <span className="crew-plan-date">{formatDateTime(plan.starts_at)}</span>
-                </div>
-                <h3>{plan.title}</h3>
-                {plan.location && <p className="crew-plan-loc">{plan.location}</p>}
-                {plan.description && <p className="crew-plan-desc">{plan.description}</p>}
-                <div className="crew-plan-foot">
-                  <div className="crew-rsvp">
-                    {(["going", "maybe", "out"] as const).map((status) => (
-                      <button type="button" key={status} className={plan.my_status === status ? "is-active" : ""} onClick={() => void rsvp(plan, status)}>
-                        {status === "going" ? <Check className="h-3 w-3" /> : null}
-                        {status}
-                      </button>
-                    ))}
-                  </div>
-                  <button type="button" className="crew-link-button" onClick={() => void toggleDone(plan)}>
-                    {plan.status === "done" ? "Reopen" : "Mark done"}
-                  </button>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
     </div>
   );
 }
@@ -892,51 +835,44 @@ function PotTab({
   return (
     <div className="crew-pot-page">
       {pot && (
-        <section className="crew-panel pot-overview">
-          <div className="pot-overview-title"><p className="dash-eyebrow">Shared pot</p><h2>Current balance</h2><strong>{formatZAR(pot.balance_cents)}</strong></div>
-          <div className="pot-split">
-            <div><span>Contributions</span><strong>{formatZAR(pot.contributions_total_cents)}</strong></div>
-            <div><span>Expenses</span><strong>{formatZAR(pot.expenses_total_cents)}</strong></div>
+        <section className="pot-overview" aria-label="Pot summary">
+          <div className="pot-balance">
+            <span>Balance</span>
+            <strong>{formatZAR(pot.balance_cents)}</strong>
           </div>
         </section>
       )}
 
-      <div className="crew-two-col pot-content">
-        <section className="crew-panel">
-          <header className="crew-panel-head pot-section-head"><h2>Add transaction</h2></header>
-          <form className="crew-form pot-form" onSubmit={add}>
-            <div className="crew-segmented" role="group" aria-label="Transaction type">
-              <button type="button" aria-pressed={kind === "contribution"} className={kind === "contribution" ? "is-active" : ""} onClick={() => setKind("contribution")}>Contribution</button>
-              <button type="button" aria-pressed={kind === "expense"} className={kind === "expense" ? "is-active" : ""} onClick={() => setKind("expense")}>Expense</button>
-            </div>
+      <section className="pot-panel">
+        <form className="crew-form pot-form" onSubmit={add}>
+          <div className="crew-segmented" role="group" aria-label="Transaction type">
+            <button type="button" aria-pressed={kind === "contribution"} className={kind === "contribution" ? "is-active" : ""} onClick={() => setKind("contribution")}>Contribution</button>
+            <button type="button" aria-pressed={kind === "expense"} className={kind === "expense" ? "is-active" : ""} onClick={() => setKind("expense")}>Expense</button>
+          </div>
+          <div className="pot-fields">
             <label className="pot-field"><span>Amount</span><input value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="R 0" aria-label="Amount" inputMode="decimal" /></label>
-            <label className="pot-field"><span>Note <small>Optional</small></span><input value={note} onChange={(event) => setNote(event.target.value)} placeholder="Add a note" aria-label="Note (optional)" maxLength={160} /></label>
-            <button type="submit" className="dash-primary" disabled={busy}><Plus className="h-4 w-4" /> {busy ? "Adding…" : `Add ${kind}`}</button>
-          </form>
-          {error && <p className="crew-error">{error}</p>}
-        </section>
+            <label className="pot-field"><span>Note</span><input value={note} onChange={(event) => setNote(event.target.value)} placeholder="Add a note" aria-label="Note (optional)" maxLength={160} /></label>
+          </div>
+          <button type="submit" className="dash-primary" disabled={busy}><Plus className="h-4 w-4" /> {busy ? "Adding…" : `Add ${kind}`}</button>
+        </form>
+        {error && <p className="crew-error">{error}</p>}
+      </section>
 
-        <section className="crew-panel pot-history-panel">
-          <header className="crew-panel-head pot-section-head"><h2>Transactions</h2><span className="pot-count">{pot?.entries.length ?? 0}</span></header>
-          {!pot || pot.entries.length === 0 ? (
-            <div className="pot-empty">
-              <PiggyBank className="h-5 w-5" />
-              <strong>No transactions yet</strong>
-              <p>Contributions and expenses will appear here.</p>
-            </div>
-          ) : (
-            <div className="crew-list">
-              {pot.entries.map((entry) => (
-                <div key={entry.id} className="pot-row">
-                  <span className={`pot-row-icon pot-row-${entry.kind}`}>{entry.kind === "contribution" ? "+" : "−"}</span>
-                  <div><strong>{entry.note || (entry.kind === "contribution" ? "Contribution" : "Expense")}</strong><small>{entry.display_name} · {formatDate(entry.occurred_on)}</small></div>
-                  <span className={`pot-row-amount pot-row-${entry.kind}`}>{entry.kind === "contribution" ? "+" : "−"}{formatZAR(entry.amount_cents)}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
+      <section className="pot-panel pot-history-panel">
+        <header className="pot-history-head"><h2>Recent</h2></header>
+        {!pot || pot.entries.length === 0 ? (
+          <p className="pot-empty">No transactions yet.</p>
+        ) : (
+          <div className="pot-list">
+            {pot.entries.map((entry) => (
+              <div key={entry.id} className="pot-row">
+                <div><strong>{entry.note || (entry.kind === "contribution" ? "Contribution" : "Expense")}</strong><small>{entry.display_name} · {formatDate(entry.occurred_on)}</small></div>
+                <span className={`pot-row-amount pot-row-${entry.kind}`}>{entry.kind === "contribution" ? "+" : "−"}{formatZAR(entry.amount_cents)}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
@@ -982,22 +918,24 @@ function ReelTab({
 
   return (
     <div className="crew-reel">
-      <section className="crew-panel">
-        <div className="crew-panel-head"><div><p className="dash-eyebrow">Reel</p><h2>Photos and notes</h2></div><ImagePlus className="h-4 w-4" /></div>
-        <form className="crew-form" onSubmit={post}>
-          <textarea value={text} onChange={(event) => setText(event.target.value)} placeholder="Add a caption or note" rows={3} maxLength={1000} />
+      <form className="crew-form reel-form" onSubmit={post}>
+        <label className="reel-caption">
+          <span>Caption</span>
+          <textarea value={text} onChange={(event) => setText(event.target.value)} placeholder="Add a caption or note" aria-label="Caption or note" rows={3} maxLength={1000} />
+        </label>
+        <div className="reel-actions">
           <label className="crew-file">
             <ImagePlus className="h-4 w-4" />
-            {file ? file.name : "Add a photo"}
-            <input type="file" accept="image/*" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+            <span>{file ? file.name : "Add a photo"}</span>
+            <input type="file" accept="image/*" aria-label="Add a photo" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
           </label>
-          <button type="submit" className="dash-primary" disabled={busy}><Plus className="h-4 w-4" /> {busy ? "Adding…" : "Add to reel"}</button>
-        </form>
-        {error && <p className="crew-error">{error}</p>}
-      </section>
+          <button type="submit" className="dash-primary" disabled={busy || (!text.trim() && !file)}><Plus className="h-4 w-4" /> {busy ? "Adding…" : "Add to reel"}</button>
+        </div>
+      </form>
+      {error && <p className="crew-error">{error}</p>}
 
       {reel.length === 0 ? (
-        <div className="crews-empty"><ImagePlus className="h-7 w-7" /><h3>No photos or notes yet.</h3><p>Add a photo or note to the crew reel.</p></div>
+        <p className="reel-empty">No photos or notes yet.</p>
       ) : (
         <div className="crew-reel-grid">
           {reel.map((item) => (
@@ -1039,242 +977,6 @@ function RecapTab({ recap }: { recap: CrewRecap | null }) {
         {recap.member_count} members · {recap.traditions} traditions
       </p>
     </section>
-  );
-}
-
-function LifeTab({
-  crewId,
-  bucket,
-  setBucket,
-  polls,
-  setPolls,
-  milestones,
-  setMilestones,
-  traditions,
-  setTraditions,
-}: {
-  crewId: string;
-  bucket: CrewBucketItem[];
-  setBucket: (next: CrewBucketItem[]) => void;
-  polls: CrewPoll[];
-  setPolls: (next: CrewPoll[]) => void;
-  milestones: CrewMilestone[];
-  setMilestones: (next: CrewMilestone[]) => void;
-  traditions: CrewTradition[];
-  setTraditions: (next: CrewTradition[]) => void;
-}) {
-  const [bucketTitle, setBucketTitle] = useState("");
-  const [pollQuestion, setPollQuestion] = useState("");
-  const [pollOptions, setPollOptions] = useState(["", "", ""]);
-  const [milestoneTitle, setMilestoneTitle] = useState("");
-  const [milestoneNote, setMilestoneNote] = useState("");
-  const [milestoneDate, setMilestoneDate] = useState("");
-  const [traditionTitle, setTraditionTitle] = useState("");
-  const [traditionCadence, setTraditionCadence] = useState("Weekly");
-  const [traditionNext, setTraditionNext] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  const addBucket = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!bucketTitle.trim()) return;
-    try {
-      const item = await addCrewBucketItem(crewId, bucketTitle.trim());
-      setBucket([item, ...bucket]);
-      setBucketTitle("");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to add this.");
-    }
-  };
-
-  const toggleBucket = async (item: CrewBucketItem) => {
-    try {
-      const next = await toggleCrewBucketItem(crewId, item.id);
-      setBucket(bucket.map((entry) => entry.id === item.id ? next : entry));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to update this.");
-    }
-  };
-
-  const removeBucket = async (item: CrewBucketItem) => {
-    try {
-      await deleteCrewBucketItem(crewId, item.id);
-      setBucket(bucket.filter((entry) => entry.id !== item.id));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to remove this.");
-    }
-  };
-
-  const addPoll = async (event: React.FormEvent) => {
-    event.preventDefault();
-    const options = pollOptions.map((option) => option.trim()).filter(Boolean);
-    if (!pollQuestion.trim() || options.length < 2) {
-      setError("Add a question and at least two options.");
-      return;
-    }
-    setBusy(true);
-    setError("");
-    try {
-      const poll = await createCrewPoll(crewId, pollQuestion.trim(), options);
-      setPolls([poll, ...polls]);
-      setPollQuestion("");
-      setPollOptions(["", "", ""]);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to create the poll.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const vote = async (poll: CrewPoll, index: number) => {
-    try {
-      const next = await voteCrewPoll(crewId, poll.id, index);
-      setPolls(polls.map((entry) => entry.id === poll.id ? next : entry));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to vote.");
-    }
-  };
-
-  const addMilestone = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!milestoneTitle.trim()) return;
-    try {
-      const item = await addCrewMilestone(crewId, {
-        title: milestoneTitle.trim(),
-        note: milestoneNote.trim() || null,
-        achieved_on: milestoneDate || null,
-      });
-      setMilestones([item, ...milestones]);
-      setMilestoneTitle("");
-      setMilestoneNote("");
-      setMilestoneDate("");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to add this milestone.");
-    }
-  };
-
-  const addTradition = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!traditionTitle.trim()) return;
-    try {
-      const item = await addCrewTradition(crewId, {
-        title: traditionTitle.trim(),
-        cadence: traditionCadence,
-        next_on: traditionNext || null,
-      });
-      setTraditions([item, ...traditions]);
-      setTraditionTitle("");
-      setTraditionNext("");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to add this tradition.");
-    }
-  };
-
-  return (
-    <div className="crew-life">
-      <div className="crew-two-col">
-        <section className="crew-panel">
-          <div className="crew-panel-head"><div><p className="dash-eyebrow">Bucket list</p><h2>Shared list</h2></div><ListChecks className="h-4 w-4" /></div>
-          <form className="crew-inline-form" onSubmit={addBucket}>
-            <input value={bucketTitle} onChange={(event) => setBucketTitle(event.target.value)} placeholder="Weekend in the berg" maxLength={160} />
-            <button type="submit" className="dash-primary"><Plus className="h-4 w-4" /></button>
-          </form>
-          <div className="crew-list">
-            {bucket.map((item) => (
-              <div key={item.id} className={`bucket-row ${item.done ? "is-done" : ""}`}>
-                <button type="button" className="bucket-check" onClick={() => void toggleBucket(item)} aria-label={item.done ? "Mark as not done" : "Mark as done"}>
-                  {item.done && <Check className="h-3 w-3" />}
-                </button>
-                <span>{item.title}</span>
-                <button type="button" className="crew-icon-button" onClick={() => void removeBucket(item)} aria-label="Remove"><Trash2 className="h-3.5 w-3.5" /></button>
-              </div>
-            ))}
-            {bucket.length === 0 && <p className="crew-muted">Nothing on the list yet.</p>}
-          </div>
-        </section>
-
-        <section className="crew-panel">
-          <div className="crew-panel-head"><div><p className="dash-eyebrow">Polls</p><h2>Crew polls</h2></div><Vote className="h-4 w-4" /></div>
-          <form className="crew-form" onSubmit={addPoll}>
-            <input value={pollQuestion} onChange={(event) => setPollQuestion(event.target.value)} placeholder="Where should we go next?" maxLength={160} />
-            {pollOptions.map((option, index) => (
-              <input key={index} value={option} onChange={(event) => setPollOptions((current) => current.map((value, position) => position === index ? event.target.value : value))} placeholder={`Option ${index + 1}`} maxLength={100} />
-            ))}
-            <button type="submit" className="dash-primary" disabled={busy}><Plus className="h-4 w-4" /> {busy ? "Creating…" : "Create poll"}</button>
-          </form>
-          <div className="crew-list">
-            {polls.map((poll) => (
-              <article key={poll.id} className="poll-card">
-                <h3>{poll.question}</h3>
-                <div className="poll-options">
-                  {poll.options.map((option, index) => {
-                    const count = poll.counts[index] ?? 0;
-                    const share = poll.total_votes ? Math.round((count / poll.total_votes) * 100) : 0;
-                    return (
-                      <button type="button" key={option} className={poll.my_vote === index ? "is-active" : ""} onClick={() => void vote(poll, index)}>
-                        <span className="poll-bar" style={{ width: `${share}%` }} />
-                        <span className="poll-option-label">{option}</span>
-                        <span className="poll-count">{count}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-                <small>{poll.total_votes} {poll.total_votes === 1 ? "vote" : "votes"} · {poll.created_by_name}</small>
-              </article>
-            ))}
-            {polls.length === 0 && <p className="crew-muted">No polls yet.</p>}
-          </div>
-        </section>
-      </div>
-
-      <div className="crew-two-col">
-        <section className="crew-panel">
-          <div className="crew-panel-head"><div><p className="dash-eyebrow">Milestones</p><h2>Crew milestones</h2></div><Trophy className="h-4 w-4" /></div>
-          <form className="crew-form" onSubmit={addMilestone}>
-            <input value={milestoneTitle} onChange={(event) => setMilestoneTitle(event.target.value)} placeholder="Five years of friendship" maxLength={120} />
-            <input value={milestoneNote} onChange={(event) => setMilestoneNote(event.target.value)} placeholder="A note (optional)" maxLength={500} />
-            <input type="date" value={milestoneDate} onChange={(event) => setMilestoneDate(event.target.value)} aria-label="Date" />
-            <button type="submit" className="dash-primary"><Plus className="h-4 w-4" /> Add milestone</button>
-          </form>
-          <div className="crew-list">
-            {milestones.map((item) => (
-              <div key={item.id} className="milestone-row">
-                <span className="milestone-dot" />
-                <div><strong>{item.title}</strong>{item.note && <p>{item.note}</p>}<small>{formatDate(item.achieved_on)}</small></div>
-              </div>
-            ))}
-            {milestones.length === 0 && <p className="crew-muted">No milestones yet.</p>}
-          </div>
-        </section>
-
-        <section className="crew-panel">
-          <div className="crew-panel-head"><div><p className="dash-eyebrow">Traditions</p><h2>Saved traditions</h2></div><Sparkles className="h-4 w-4" /></div>
-          <form className="crew-form" onSubmit={addTradition}>
-            <input value={traditionTitle} onChange={(event) => setTraditionTitle(event.target.value)} placeholder="Sunday lunch" maxLength={120} />
-            <select value={traditionCadence} onChange={(event) => setTraditionCadence(event.target.value)} aria-label="Cadence">
-              <option>Weekly</option>
-              <option>Monthly</option>
-              <option>Yearly</option>
-              <option>Whenever</option>
-            </select>
-            <input type="date" value={traditionNext} onChange={(event) => setTraditionNext(event.target.value)} aria-label="Next date" />
-            <button type="submit" className="dash-primary"><Plus className="h-4 w-4" /> Add tradition</button>
-          </form>
-          <div className="crew-list">
-            {traditions.map((item) => (
-              <div key={item.id} className="tradition-row">
-                <span className="tradition-cadence">{item.cadence}</span>
-                <strong>{item.title}</strong>
-                {item.next_on && <small>Next {formatDate(item.next_on)}</small>}
-              </div>
-            ))}
-            {traditions.length === 0 && <p className="crew-muted">No traditions yet.</p>}
-          </div>
-        </section>
-      </div>
-
-      {error && <p className="crew-error">{error}</p>}
-    </div>
   );
 }
 

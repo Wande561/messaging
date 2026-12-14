@@ -1,4 +1,4 @@
-import { Link, NavLink, useLocation } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import {
   CirclePlus,
   MessageCircle,
@@ -50,12 +50,12 @@ export function AppNav() {
           ))}
         </nav>
 
-        <Link to="/settings" className="engage-nav-user" aria-label="Open settings">
+        <NavLink to="/settings" className="engage-nav-user" aria-label="Open settings">
           <Avatar className="engage-avatar h-9 w-9">
             <AvatarImage src={mediaUrl(currentUser?.avatar_url)} alt={currentUser?.display_name ?? "You"} />
             <AvatarFallback>{initials(currentUser?.display_name ?? currentUser?.username ?? "E")}</AvatarFallback>
           </Avatar>
-        </Link>
+        </NavLink>
       </div>
     </header>
   );

@@ -135,5 +135,9 @@ def test_crews_spaces_and_pass_the_aux(client_factory, fake_mailer):
     assert dashboard["crews"][0]["id"] == crew_id
     assert dashboard["aux"]["entry"]["song_title"] == "Ngeke"
 
+    assert creator.delete(f"/api/crews/{crew_id}/members/{creator_id}").status_code == 204
+    assert creator.get("/api/crews").json() == []
+    assert friend.get("/api/crews").json()[0]["role"] == "owner"
+
     assert friend.delete(f"/api/crews/{crew_id}/members/{friend_id}").status_code == 204
     assert friend.get("/api/crews").json() == []

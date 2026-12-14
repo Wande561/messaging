@@ -661,29 +661,6 @@ export interface CrewDetail extends CrewSummary {
   members: CrewMember[];
 }
 
-export interface CrewPlanAttendee {
-  id: string;
-  display_name: string;
-  avatar_url: string | null;
-  status: "going" | "maybe" | "out" | string;
-}
-
-export interface CrewPlan {
-  id: string;
-  title: string;
-  description: string | null;
-  starts_at: string | null;
-  location: string | null;
-  status: "idea" | "confirmed" | "done" | string;
-  created_by: string;
-  created_at: string;
-  attendees: CrewPlanAttendee[];
-  my_status: string | null;
-  going_count: number;
-  maybe_count: number;
-  out_count: number;
-}
-
 export interface CrewPotEntry {
   id: string;
   user_id: string;
@@ -709,42 +686,6 @@ export interface CrewReelItem {
   kind: "note" | "photo" | "file" | string;
   text: string | null;
   attachment_url: string | null;
-  created_at: string;
-}
-
-export interface CrewBucketItem {
-  id: string;
-  title: string;
-  done: boolean;
-  created_by: string;
-  created_at: string;
-}
-
-export interface CrewPoll {
-  id: string;
-  question: string;
-  options: string[];
-  counts: number[];
-  total_votes: number;
-  my_vote: number | null;
-  created_by: string;
-  created_by_name: string;
-  created_at: string;
-}
-
-export interface CrewMilestone {
-  id: string;
-  title: string;
-  note: string | null;
-  achieved_on: string;
-  created_at: string;
-}
-
-export interface CrewTradition {
-  id: string;
-  title: string;
-  cadence: string;
-  next_on: string | null;
   created_at: string;
 }
 
@@ -953,56 +894,6 @@ export const removeCrewMember = (crewId: string, memberId: string) =>
     { method: "DELETE" },
   );
 
-export const getCrewPlans = (crewId: string) =>
-  apiRequest<CrewPlan[]>(`/api/crews/${encodeURIComponent(crewId)}/plans`);
-
-export const createCrewPlan = (
-  crewId: string,
-  payload: {
-    title: string;
-    description?: string | null;
-    starts_at?: string | null;
-    location?: string | null;
-    status?: "idea" | "confirmed" | "done";
-  },
-) =>
-  apiRequest<CrewPlan>(`/api/crews/${encodeURIComponent(crewId)}/plans`, {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
-
-export const updateCrewPlan = (
-  crewId: string,
-  planId: string,
-  payload: {
-    title?: string;
-    description?: string | null;
-    starts_at?: string | null;
-    location?: string | null;
-    status?: "idea" | "confirmed" | "done";
-  },
-) =>
-  apiRequest<CrewPlan>(
-    `/api/crews/${encodeURIComponent(crewId)}/plans/${encodeURIComponent(planId)}`,
-    { method: "PATCH", body: JSON.stringify(payload) },
-  );
-
-export const deleteCrewPlan = (crewId: string, planId: string) =>
-  apiRequest<void>(
-    `/api/crews/${encodeURIComponent(crewId)}/plans/${encodeURIComponent(planId)}`,
-    { method: "DELETE" },
-  );
-
-export const rsvpCrewPlan = (
-  crewId: string,
-  planId: string,
-  status: "going" | "maybe" | "out",
-) =>
-  apiRequest<CrewPlan>(
-    `/api/crews/${encodeURIComponent(crewId)}/plans/${encodeURIComponent(planId)}/rsvp`,
-    { method: "POST", body: JSON.stringify({ status }) },
-  );
-
 export const getCrewPot = (crewId: string) =>
   apiRequest<CrewPotSummary>(`/api/crews/${encodeURIComponent(crewId)}/pot`);
 
@@ -1028,66 +919,6 @@ export const addCrewReelItem = (
   payload: { text?: string | null; attachment_id?: string | null },
 ) =>
   apiRequest<CrewReelItem>(`/api/crews/${encodeURIComponent(crewId)}/reel`, {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
-
-export const getCrewBucket = (crewId: string) =>
-  apiRequest<CrewBucketItem[]>(`/api/crews/${encodeURIComponent(crewId)}/bucket`);
-
-export const addCrewBucketItem = (crewId: string, title: string) =>
-  apiRequest<CrewBucketItem>(`/api/crews/${encodeURIComponent(crewId)}/bucket`, {
-    method: "POST",
-    body: JSON.stringify({ title }),
-  });
-
-export const toggleCrewBucketItem = (crewId: string, itemId: string) =>
-  apiRequest<CrewBucketItem>(
-    `/api/crews/${encodeURIComponent(crewId)}/bucket/${encodeURIComponent(itemId)}`,
-    { method: "PATCH" },
-  );
-
-export const deleteCrewBucketItem = (crewId: string, itemId: string) =>
-  apiRequest<void>(
-    `/api/crews/${encodeURIComponent(crewId)}/bucket/${encodeURIComponent(itemId)}`,
-    { method: "DELETE" },
-  );
-
-export const getCrewPolls = (crewId: string) =>
-  apiRequest<CrewPoll[]>(`/api/crews/${encodeURIComponent(crewId)}/polls`);
-
-export const createCrewPoll = (crewId: string, question: string, options: string[]) =>
-  apiRequest<CrewPoll>(`/api/crews/${encodeURIComponent(crewId)}/polls`, {
-    method: "POST",
-    body: JSON.stringify({ question, options }),
-  });
-
-export const voteCrewPoll = (crewId: string, pollId: string, optionIndex: number) =>
-  apiRequest<CrewPoll>(
-    `/api/crews/${encodeURIComponent(crewId)}/polls/${encodeURIComponent(pollId)}/vote`,
-    { method: "POST", body: JSON.stringify({ option_index: optionIndex }) },
-  );
-
-export const getCrewMilestones = (crewId: string) =>
-  apiRequest<CrewMilestone[]>(`/api/crews/${encodeURIComponent(crewId)}/milestones`);
-
-export const addCrewMilestone = (
-  crewId: string,
-  payload: { title: string; note?: string | null; achieved_on?: string | null },
-) =>
-  apiRequest<CrewMilestone>(`/api/crews/${encodeURIComponent(crewId)}/milestones`, {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
-
-export const getCrewTraditions = (crewId: string) =>
-  apiRequest<CrewTradition[]>(`/api/crews/${encodeURIComponent(crewId)}/traditions`);
-
-export const addCrewTradition = (
-  crewId: string,
-  payload: { title: string; cadence?: string; next_on?: string | null },
-) =>
-  apiRequest<CrewTradition>(`/api/crews/${encodeURIComponent(crewId)}/traditions`, {
     method: "POST",
     body: JSON.stringify(payload),
   });
