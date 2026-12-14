@@ -1,21 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
-  Check,
+  ArrowDownLeft,
+  ArrowUpRight,
+  AudioLines,
   ChevronLeft,
   Disc3,
+  Folder,
+  HandCoins,
   ImagePlus,
   LogOut,
+  MessageCircle,
   MessageSquare,
-  Music2,
   MoreVertical,
+  Music2,
+  PiggyBank,
+  Play,
   Plus,
   Send,
-  Sparkles,
-  Trophy,
   Users,
   X,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { AppNav } from "@/components/AppNav";
 import { useAuth } from "@/context/AppContext";
 import { useRealtime } from "@/hooks/useRealtime";
@@ -26,7 +32,6 @@ import {
   getCrew,
   getCrewAux,
   getCrewPot,
-  getCrewRecap,
   getCrewReel,
   getConversationMessages,
   sendConversationMessage,
@@ -41,72 +46,93 @@ import type {
   AuxToday,
   CrewDetail,
   CrewPotSummary,
-  CrewRecap,
+  CrewMember,
   CrewReelItem,
   UserSearchResult,
   ChatMessage,
   RealtimeEvent,
 } from "@/lib/api";
-import {
-  formatDate,
-  formatShortDate,
-  formatZAR,
-  parseZAR,
-} from "@/lib/engage";
+import { formatShortDate, formatZAR, parseZAR } from "@/lib/engage";
 
 function initials(value: string) {
   return value.split(/\s+/).map((part) => part[0] ?? "").join("").slice(0, 2).toUpperCase();
 }
 
-type Tab = "home" | "pot" | "aux" | "reel" | "chat" | "recap";
-
-const QUICK_SECTIONS: Array<{ label: string; tab: Tab }> = [
-  { label: "Pot", tab: "pot" },
-  { label: "Pass the Aux", tab: "aux" },
-  { label: "Reel", tab: "reel" },
-];
-
-const SECTION_TITLES: Record<Tab, string> = {
-  home: "Crew home",
-  pot: "Pot",
-  aux: "Pass the Aux",
-  reel: "Reel",
-  chat: "Crew chat",
-  recap: "Recap",
-};
-
-function formatMonth(value: string) {
-  const [year, month] = value.split("-").map(Number);
-  return new Date(year, (month ?? 1) - 1, 1).toLocaleDateString("en-ZA", {
-    month: "long",
-    year: "numeric",
-  });
+function formatTimestamp(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("en-ZA", { day: "numeric", month: "short" });
 }
 
-function AuxCard({
+type Tab = "chat" | "pot" | "aux" | "files" | "members";
+
+const CREW_TABS: Array<{ id: Tab; label: string; icon: LucideIcon }> = [
+  { id: "chat", label: "Chat", icon: MessageCircle },
+  { id: "pot", label: "Pot", icon: HandCoins },
+  { id: "aux", label: "Pass the Aux", icon: AudioLines },
+  { id: "files", label: "Files", icon: Folder },
+  { id: "members", label: "Members", icon: Users },
+];
+
+function resolveTab(value: string | null): Tab {
+  if (value === "reel") return "files";
+  if (value === "plans") return "pot";
+  if (value === "home" || value === "recap") return "chat";
+  return CREW_TABS.some((item) => item.id === value) ? (value as Tab) : "chat";
+}
+
+function CrewHero({
+  tone,
+  eyebrow,
+  title,
+  copy,
+}: {
+  tone: "aux" | "pot" | "files";
+  eyebrow: string;
+  title: React.ReactNode;
+  copy: string;
+}) {
+  return (
+    <section className={`crew-v2-hero is-${tone}`}>
+      <p className="crew-v2-eyebrow">{eyebrow}</p>
+      <h2>{title}</h2>
+      <p className="crew-v2-hero-copy">{copy}</p>
+    </section>
+  );
+}
+
+function MemberFace({
+  member,
+  name,
+  size = "small",
+}: {
+  member?: CrewMember;
+  name: string;
+  size?: "small" | "large";
+}) {
+  return (
+    <span className={`crew-v2-face is-${size}`}>
+      {member?.avatar_url ? (
+        <img src={mediaUrl(member.avatar_url) ?? undefined} alt="" />
+      ) : (
+        <span>{initials(member?.display_name ?? name)}</span>
+      )}
+    </span>
+  );
+}
+
+function AuxShareForm({
   crewId,
-  aux,
-  onChange,
+  onShared,
 }: {
   crewId: string;
-  aux: AuxToday | null;
-  onChange: (next: AuxToday) => void;
+  onShared: (next: AuxToday) => void;
 }) {
   const [title, setTitle] = useState("");
   const [artist, setArtist] = useState("");
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-
-  if (!aux) return null;
-
-  const react = async (entryId: string, emoji: string) => {
-    try {
-      onChange(await reactCrewAux(crewId, entryId, emoji));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to react.");
-    }
-  };
 
   const share = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -117,15 +143,11 @@ function AuxCard({
     setBusy(true);
     setError("");
     try {
-      const next = await shareCrewAux(crewId, {
+      onShared(await shareCrewAux(crewId, {
         song_title: title.trim(),
         artist: artist.trim(),
         url: url.trim(),
-      });
-      onChange(next);
-      setTitle("");
-      setArtist("");
-      setUrl("");
+      }));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to pass the aux.");
     } finally {
@@ -134,106 +156,403 @@ function AuxCard({
   };
 
   return (
-    <section className="crew-aux">
-      {aux.entry ? (
-        <div className="aux-now">
-          <div className="aux-now-art">
-            {aux.entry.cover_url ? (
-              <img src={aux.entry.cover_url} alt="" />
+    <form className="crew-v2-share" onSubmit={share}>
+      <label>
+        <span>Song title</span>
+        <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Sundress" maxLength={160} autoFocus />
+      </label>
+      <label>
+        <span>Artist</span>
+        <input value={artist} onChange={(event) => setArtist(event.target.value)} placeholder="A$AP Rocky" maxLength={160} />
+      </label>
+      <label className="is-wide">
+        <span>Link to the song</span>
+        <input value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://open.spotify.com/track/…" maxLength={2000} />
+      </label>
+      {error && <p className="crew-error" role="alert">{error}</p>}
+      <button type="submit" className="crew-v2-pill is-primary" disabled={busy}>
+        <Music2 /> {busy ? "Passing…" : "Pass the aux"}
+      </button>
+    </form>
+  );
+}
+
+function AuxView({
+  aux,
+  members,
+  onAdd,
+  onReact,
+}: {
+  aux: AuxToday | null;
+  members: CrewMember[];
+  onAdd: () => void;
+  onReact: (entryId: string, emoji: string) => void;
+}) {
+  const entry = aux?.entry ?? null;
+  const entryMember = entry ? members.find((member) => member.id === entry.user_id) : undefined;
+  const turnMember = aux?.turn_user_id ? members.find((member) => member.id === aux.turn_user_id) : undefined;
+  const turnName = turnMember?.display_name ?? aux?.turn_user_name ?? "Someone";
+  const isMyTurn = Boolean(aux?.is_my_turn);
+  const monthSongs = aux?.month_playlist ?? [];
+  const monthCount = aux?.month_song_count ?? monthSongs.length;
+
+  return (
+    <div className="crew-v2-view">
+      <CrewHero
+        tone="aux"
+        eyebrow="Pass the Aux"
+        title={<>The crew<br />playlist.</>}
+        copy="A new song, one person at a time."
+      />
+
+      <section className="crew-v2-card">
+        <div className="crew-v2-card-copy">
+          <p className="crew-v2-kicker">{entry ? "Now playing" : "Now up"}</p>
+          <h3>{entry ? entry.song_title : isMyTurn ? "Your turn with the aux." : `${turnName} is up next.`}</h3>
+          <p>
+            {entry
+              ? `${entry.artist || "Unknown artist"} · passed by ${entry.user_name}`
+              : isMyTurn
+                ? "Add a song for the crew to listen to today."
+                : `The aux is with ${turnName} today. Add yours when it comes around.`}
+          </p>
+          <div className="crew-v2-actions">
+            {entry ? (
+              <a className="crew-v2-pill is-primary" href={entry.url} target="_blank" rel="noreferrer">
+                <Play /> Play song
+              </a>
             ) : (
-              <Disc3 className="h-7 w-7" />
+              <button type="button" className="crew-v2-pill is-primary" onClick={onAdd} disabled={!isMyTurn}>
+                <Music2 /> Add your song
+              </button>
             )}
+            <button
+              type="button"
+              className="crew-v2-pill"
+              onClick={() => document.getElementById("crew-aux-month")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            >
+              View playlist
+            </button>
           </div>
-          <div className="aux-now-copy">
-            <span className="aux-now-label">Today · {formatDate(aux.entry.for_date)}</span>
-            <h3>{aux.entry.song_title}</h3>
-            <p>{aux.entry.artist || "Unknown artist"} · passed by {aux.entry.user_name}</p>
-            <div className="aux-reactions">
-              {aux.entry.reactions.map((reaction) => (
+          {entry && (
+            <div className="crew-v2-reactions" aria-label="React to today's song">
+              {entry.reactions.map((reaction) => (
                 <button
                   type="button"
                   key={reaction.emoji}
                   className={reaction.reacted_by_me ? "is-active" : ""}
-                  onClick={() => void react(aux.entry!.id, reaction.emoji)}
+                  onClick={() => onReact(entry.id, reaction.emoji)}
                   aria-label={`React ${reaction.emoji}`}
+                  aria-pressed={reaction.reacted_by_me}
                 >
                   <span>{reaction.emoji}</span>
                   {reaction.count > 0 && <small>{reaction.count}</small>}
                 </button>
               ))}
             </div>
-            <a className="aux-open" href={aux.entry.url} target="_blank" rel="noreferrer">
-              Play the song <Music2 className="h-3.5 w-3.5" />
-            </a>
-          </div>
+          )}
         </div>
-      ) : aux.is_my_turn ? (
-        <form className="aux-share" onSubmit={share}>
-          <div className="aux-share-fields">
-            <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Song title" maxLength={160} aria-label="Song title" />
-            <input value={artist} onChange={(event) => setArtist(event.target.value)} placeholder="Artist" maxLength={160} aria-label="Artist" />
-            <input value={url} onChange={(event) => setUrl(event.target.value)} placeholder="Link to the song" maxLength={2000} aria-label="Song link" />
-            <button type="submit" className="dash-primary" disabled={busy}>
-              <Send className="h-4 w-4" /> {busy ? "Passing…" : "Pass the aux"}
+        <div className="crew-v2-card-avatar">
+          {entry?.cover_url ? (
+            <img src={entry.cover_url} alt="" />
+          ) : (
+            <MemberFace member={entryMember ?? turnMember} name={turnName} size="large" />
+          )}
+        </div>
+      </section>
+
+      <section className="crew-v2-month" id="crew-aux-month">
+        <header>
+          <h2>This month</h2>
+          <span>{monthCount} {monthCount === 1 ? "song" : "songs"}</span>
+        </header>
+        {monthSongs.length === 0 ? (
+          <p className="crew-v2-empty">No songs this month yet. The first pass starts the playlist.</p>
+        ) : (
+          monthSongs.map((song) => (
+            <article className="crew-v2-track" key={song.id}>
+              <div className="crew-v2-track-art">
+                {song.cover_url ? <img src={song.cover_url} alt="" /> : <Music2 />}
+                {song.url && (
+                  <a className="crew-v2-track-play" href={song.url} target="_blank" rel="noreferrer" aria-label={`Play ${song.song_title}`}>
+                    <Play />
+                  </a>
+                )}
+              </div>
+              <div className="crew-v2-track-copy">
+                <strong>{song.song_title}</strong>
+                <small>{song.artist || "Unknown artist"}</small>
+                <span>Added by {song.user_name} · {formatShortDate(song.for_date)}</span>
+              </div>
+              {song.url && (
+                <a className="crew-v2-track-more" href={song.url} target="_blank" rel="noreferrer" aria-label={`Open ${song.song_title}`}>
+                  <MoreVertical />
+                </a>
+              )}
+            </article>
+          ))
+        )}
+      </section>
+    </div>
+  );
+}
+
+function PotForm({
+  crewId,
+  kind,
+  onSaved,
+}: {
+  crewId: string;
+  kind: "contribution" | "expense";
+  onSaved: (next: CrewPotSummary) => void;
+}) {
+  const [amount, setAmount] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const add = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const cents = parseZAR(amount);
+    if (!cents) {
+      setError("Add an amount.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      onSaved(await addCrewPotEntry(crewId, { kind, amount_cents: cents, note: note.trim() }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to update the pot.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form className="crew-v2-pot-form" onSubmit={add}>
+      <label>
+        <span>Amount</span>
+        <input value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="R 0" inputMode="decimal" autoFocus />
+      </label>
+      <label>
+        <span>Note</span>
+        <input value={note} onChange={(event) => setNote(event.target.value)} placeholder={kind === "contribution" ? "What's it for?" : "What did it cover?"} maxLength={160} />
+      </label>
+      {error && <p className="crew-error" role="alert">{error}</p>}
+      <button type="submit" className="crew-v2-pill is-primary" disabled={busy}>
+        <Plus /> {busy ? "Adding…" : kind === "contribution" ? "Add to the pot" : "Record expense"}
+      </button>
+    </form>
+  );
+}
+
+function PotView({
+  pot,
+  members,
+  onAdd,
+  onExpense,
+}: {
+  pot: CrewPotSummary | null;
+  members: CrewMember[];
+  onAdd: () => void;
+  onExpense: () => void;
+}) {
+  const entries = pot?.entries ?? [];
+  const latest = entries[0];
+  const latestMember = latest ? members.find((member) => member.id === latest.user_id) : undefined;
+  return (
+    <div className="crew-v2-view">
+      <CrewHero
+        tone="pot"
+        eyebrow="Crew pot"
+        title={<>The crew<br />pot.</>}
+        copy="For the braai, the trip, the rainy day."
+      />
+
+      <section className="crew-v2-card is-pot">
+        <div className="crew-v2-card-copy">
+          <p className="crew-v2-kicker">In the pot</p>
+          <h3 className="crew-v2-balance">{formatZAR(pot?.balance_cents ?? 0)}</h3>
+          <p>
+            {pot
+              ? `${formatZAR(pot.contributions_total_cents)} in · ${formatZAR(pot.expenses_total_cents)} out`
+              : "Start the pot for your next plan."}
+          </p>
+          <div className="crew-v2-actions">
+            <button type="button" className="crew-v2-pill is-primary" onClick={onAdd}>
+              <Plus /> Add money
+            </button>
+            <button type="button" className="crew-v2-pill" onClick={onExpense}>
+              <ArrowUpRight /> Cover a cost
             </button>
           </div>
-          {error && <p className="crew-error">{error}</p>}
+        </div>
+        <div className="crew-v2-card-avatar">
+          {latestMember ? (
+            <MemberFace member={latestMember} name={latest?.display_name ?? ""} size="large" />
+          ) : (
+            <PiggyBank />
+          )}
+        </div>
+      </section>
+
+      <section className="crew-v2-month">
+        <header>
+          <h2>Recent</h2>
+          <span>{entries.length} {entries.length === 1 ? "entry" : "entries"}</span>
+        </header>
+        {entries.length === 0 ? (
+          <p className="crew-v2-empty">Nothing in the pot yet. Add the first contribution.</p>
+        ) : (
+          entries.map((entry) => (
+            <article className="crew-v2-entry" key={entry.id}>
+              <span className={`crew-v2-entry-icon is-${entry.kind}`}>
+                {entry.kind === "contribution" ? <ArrowDownLeft /> : <ArrowUpRight />}
+              </span>
+              <div className="crew-v2-entry-copy">
+                <strong>{entry.note || (entry.kind === "contribution" ? "Contribution" : "Expense")}</strong>
+                <small>{entry.display_name} · {formatShortDate(entry.occurred_on)}</small>
+              </div>
+              <span className={`crew-v2-entry-amount is-${entry.kind}`}>
+                {entry.kind === "contribution" ? "+" : "−"}{formatZAR(entry.amount_cents)}
+              </span>
+            </article>
+          ))
+        )}
+      </section>
+    </div>
+  );
+}
+
+function FilesView({
+  crewId,
+  reel,
+  setReel,
+}: {
+  crewId: string;
+  reel: CrewReelItem[];
+  setReel: (next: CrewReelItem[]) => void;
+}) {
+  const [text, setText] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const post = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!text.trim() && !file) {
+      setError("Add a note or a photo.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      let attachmentId: string | null = null;
+      if (file) {
+        const attachment = await uploadAttachment(file);
+        attachmentId = attachment.id;
+      }
+      const item = await addCrewReelItem(crewId, { text: text.trim() || null, attachment_id: attachmentId });
+      setReel([item, ...reel]);
+      setText("");
+      setFile(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to add to the reel.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="crew-v2-view">
+      <CrewHero
+        tone="files"
+        eyebrow="Files"
+        title={<>The crew<br />reel.</>}
+        copy="Photos and notes worth keeping."
+      />
+
+      <section className="crew-v2-compose">
+        <form className="crew-v2-reel-form" onSubmit={post}>
+          <label>
+            <span>Caption</span>
+            <textarea value={text} onChange={(event) => setText(event.target.value)} placeholder="Add a caption or note" aria-label="Caption or note" rows={3} maxLength={1000} />
+          </label>
+          <div className="crew-v2-compose-actions">
+            <label className="crew-v2-file">
+              <ImagePlus />
+              <span>{file ? file.name : "Add a photo"}</span>
+              <input type="file" accept="image/*" aria-label="Add a photo" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+            </label>
+            <button type="submit" className="crew-v2-pill is-primary" disabled={busy || (!text.trim() && !file)}>
+              <Plus /> {busy ? "Adding…" : "Add to reel"}
+            </button>
+          </div>
         </form>
-      ) : (
-        <div className="aux-waiting">
-          <h3>{aux.turn_user_name ?? "Someone"} is up next</h3>
-          <p>You can add a song when it&apos;s your turn.</p>
-        </div>
-      )}
+        {error && <p className="crew-error" role="alert">{error}</p>}
+      </section>
 
-      {aux.playlist.length > 0 && (
-        <div className="aux-playlist">
-          <div className="aux-playlist-head">
-            <span>This week</span>
-            <small>{aux.playlist.length} songs</small>
-          </div>
-          <div className="aux-playlist-list">
-            {aux.playlist.map((entry) => (
-              <div key={entry.id} className="aux-playlist-row">
-                <span className="aux-playlist-art">
-                  {entry.cover_url ? <img src={entry.cover_url} alt="" /> : <Music2 className="h-4 w-4" />}
-                </span>
-                <div>
-                  <strong>{entry.song_title}</strong>
-                  <small>{entry.artist || entry.user_name}</small>
+      <section className="crew-v2-month">
+        <header>
+          <h2>Recent</h2>
+          <span>{reel.length} {reel.length === 1 ? "item" : "items"}</span>
+        </header>
+        {reel.length === 0 ? (
+          <p className="crew-v2-empty">No photos or notes yet. The reel is waiting.</p>
+        ) : (
+          <div className="crew-reel-grid">
+            {reel.map((item) => (
+              <article key={item.id} className="reel-card">
+                {item.attachment_url && <img src={mediaUrl(item.attachment_url) ?? undefined} alt="" />}
+                <div className="reel-card-body">
+                  {item.text && <p>{item.text}</p>}
+                  <span>{item.display_name} · {formatTimestamp(item.created_at)}</span>
                 </div>
-                <span className="aux-playlist-day">{formatShortDate(entry.for_date)}</span>
-              </div>
+              </article>
             ))}
           </div>
-        </div>
-      )}
+        )}
+      </section>
+    </div>
+  );
+}
 
-      {aux.month_playlist.length > 0 && (
-        <details className="aux-month">
-          <summary>
-            <span>Songs this month</span>
-            <small>{aux.month_playlist.length} {aux.month_playlist.length === 1 ? "song" : "songs"}</small>
-          </summary>
-          {aux.month_artists.length > 0 && <p className="aux-month-artists">{aux.month_artists.join(" · ")}</p>}
-          <div className="aux-playlist-list">
-            {aux.month_playlist.map((entry) => (
-              <div key={entry.id} className="aux-playlist-row">
-                <span className="aux-playlist-art">
-                  {entry.cover_url ? <img src={entry.cover_url} alt="" /> : <Music2 className="h-4 w-4" />}
-                </span>
-                <div>
-                  <strong>{entry.song_title}</strong>
-                  <small>{entry.artist || entry.user_name}</small>
-                </div>
-                <span className="aux-playlist-day">{formatShortDate(entry.for_date)}</span>
+function MembersView({
+  crew,
+  onInvite,
+}: {
+  crew: CrewDetail;
+  onInvite: () => void;
+}) {
+  return (
+    <div className="crew-v2-view">
+      <section className="crew-v2-member-panel">
+        <header className="crew-v2-month-head">
+          <h2>Members</h2>
+          <span>{crew.members.length}</span>
+        </header>
+        <div className="crew-v2-member-list">
+          {crew.members.map((member) => (
+            <div className="crew-v2-member" key={member.id}>
+              <MemberFace member={member} name={member.display_name} />
+              <div className="crew-v2-member-copy">
+                <strong>{member.display_name}</strong>
+                <small>@{member.username}</small>
               </div>
-            ))}
-          </div>
-        </details>
-      )}
-      {error && !aux.is_my_turn && <p className="crew-error">{error}</p>}
-    </section>
+              <span className={`crew-v2-role ${member.role === "owner" ? "is-owner" : ""}`}>
+                {member.role === "owner" ? "Lead" : "Member"}
+              </span>
+            </div>
+          ))}
+        </div>
+        {crew.role === "owner" && (
+          <button type="button" className="crew-v2-pill is-primary crew-v2-invite" onClick={onInvite}>
+            <Plus /> Invite people
+          </button>
+        )}
+      </section>
+    </div>
   );
 }
 
@@ -410,10 +729,7 @@ function CrewConversationPreview({ conversationId }: { conversationId: string | 
   const messageTime = (value: string) => new Date(value).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit" });
 
   return (
-    <section className="crew-panel crew-home-conversation">
-      <header className="crew-panel-head crew-conversation-head">
-        <h2>Conversation</h2>
-      </header>
+    <section className="crew-v2-chat-panel">
       {loading ? (
         <p className="crew-muted">Loading messages…</p>
       ) : !conversationId ? (
@@ -553,17 +869,17 @@ function CrewDetailPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const sectionMenuRef = useRef<HTMLDetailsElement>(null);
-  const requestedTab = params.get("tab");
-  const tab: Tab = requestedTab && Object.prototype.hasOwnProperty.call(SECTION_TITLES, requestedTab) ? requestedTab as Tab : "home";
+  const tab = resolveTab(params.get("tab"));
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [crewActionBusy, setCrewActionBusy] = useState(false);
   const [crewActionError, setCrewActionError] = useState("");
+  const [potAction, setPotAction] = useState<"contribution" | "expense" | null>(null);
+  const [sharingAux, setSharingAux] = useState(false);
 
   const [crew, setCrew] = useState<CrewDetail | null>(null);
   const [aux, setAux] = useState<AuxToday | null>(null);
   const [pot, setPot] = useState<CrewPotSummary | null>(null);
   const [reel, setReel] = useState<CrewReelItem[]>([]);
-  const [recap, setRecap] = useState<CrewRecap | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [inviting, setInviting] = useState(false);
@@ -600,14 +916,12 @@ function CrewDetailPage() {
           getCrewAux(crewId),
           getCrewPot(crewId),
           getCrewReel(crewId),
-          getCrewRecap(crewId),
         ]);
         if (cancelled) return;
-        const [auxResult, potResult, reelResult, recapResult] = results;
+        const [auxResult, potResult, reelResult] = results;
         if (auxResult.status === "fulfilled") setAux(auxResult.value);
         if (potResult.status === "fulfilled") setPot(potResult.value);
         if (reelResult.status === "fulfilled") setReel(reelResult.value);
-        if (recapResult.status === "fulfilled") setRecap(recapResult.value);
       })
       .catch((err) => {
         if (!cancelled) setError(err instanceof Error ? err.message : "Unable to open this crew.");
@@ -622,13 +936,22 @@ function CrewDetailPage() {
 
   const setTab = (next: Tab) => {
     const copy = new URLSearchParams(params);
-    if (next === "home") copy.delete("tab");
+    if (next === "chat") copy.delete("tab");
     else copy.set("tab", next);
     setParams(copy, { replace: true });
   };
 
   const memberIds = useMemo(() => crew?.members.map((member) => member.id) ?? [], [crew]);
   const nextLead = crew?.role === "owner" ? crew.members.find((member) => member.id !== currentUser?.id) : undefined;
+
+  const reactToAux = async (entryId: string, emoji: string) => {
+    try {
+      setAux(await reactCrewAux(crewId, entryId, emoji));
+    } catch {
+      // A failed reaction leaves the current song on screen.
+    }
+  };
+
   const leaveCrew = async () => {
     if (!currentUser) {
       setCrewActionError("Please sign in again to leave this crew.");
@@ -650,7 +973,7 @@ function CrewDetailPage() {
     return (
       <div className="crews-page">
         <AppNav />
-        <main className="crews-shell">
+        <main className="crews-shell crew-v2">
           <div className="crews-skeleton crews-skeleton-hero" />
           <div className="crews-grid"><div className="crews-skeleton" /><div className="crews-skeleton" /></div>
         </main>
@@ -662,7 +985,7 @@ function CrewDetailPage() {
     return (
       <div className="crews-page">
         <AppNav />
-        <main className="crews-shell">
+        <main className="crews-shell crew-v2">
           <div className="crews-empty">
             <Users className="h-7 w-7" />
             <h3>Unable to load crew</h3>
@@ -674,14 +997,18 @@ function CrewDetailPage() {
     );
   }
 
+  const tabs = CREW_TABS.map((item) => item.id === "members"
+    ? { ...item, label: `${crew.members.length} ${crew.members.length === 1 ? "member" : "members"}` }
+    : item);
+
   return (
     <div className="crews-page">
       <AppNav />
-      <main className="crews-shell crew-detail-shell crew-chat-shell">
+      <main className="crews-shell crew-detail-shell crew-v2">
         <div className="crew-detail-topline">
-          <Link to="/crews" className="crew-back"><ChevronLeft className="h-3.5 w-3.5" /> All crews</Link>
+          <Link to="/crews" className="crew-back"><ChevronLeft className="h-3.5 w-3.5" /> My Crews</Link>
           <details ref={sectionMenuRef} className="crew-section-menu">
-            <summary aria-label="More crew sections" title="More crew sections"><MoreVertical className="h-5 w-5" /></summary>
+            <summary aria-label="Crew options" title="Crew options"><MoreVertical className="h-5 w-5" /></summary>
             <div className="crew-section-menu-list">
               {crew.role === "owner" && (
                 <button type="button" onClick={() => {
@@ -689,19 +1016,6 @@ function CrewDetailPage() {
                   if (sectionMenuRef.current) sectionMenuRef.current.open = false;
                 }}>Invite people</button>
               )}
-              {QUICK_SECTIONS.map((section) => (
-                <button
-                  type="button"
-                  key={section.label}
-                  className={tab === section.tab ? "is-current" : ""}
-                  onClick={(event) => {
-                    setTab(section.tab);
-                    if (sectionMenuRef.current) sectionMenuRef.current.open = false;
-                  }}
-                >
-                  {section.label}
-                </button>
-              ))}
               <button type="button" className="crew-section-danger" onClick={() => {
                 setConfirmLeave(true);
                 setCrewActionError("");
@@ -721,59 +1035,40 @@ function CrewDetailPage() {
           </div>
         </header>
 
-        <div className="crew-home">
-            <div className="crew-home-layout">
-              <section className="crew-home-members">
-                <div className="crew-members">
-                  {crew.members.map((member) => (
-                    <div key={member.id} className="crew-member">
-                      <span className="crew-member-avatar">
-                        {member.avatar_url ? <img src={mediaUrl(member.avatar_url) ?? undefined} alt="" /> : member.display_name.charAt(0)}
-                      </span>
-                      <div><strong>{member.display_name}</strong><small>@{member.username}</small></div>
-                      {member.role === "owner" && <span className="crew-owner">Lead</span>}
-                    </div>
-                  ))}
-                </div>
-              </section>
-              <CrewConversationPreview conversationId={crew.conversation_id} />
-            </div>
-        </div>
+        <nav className="crew-v2-tabs" aria-label="Crew sections">
+          {tabs.map((item) => (
+            <button
+              type="button"
+              key={item.id}
+              className={`crew-v2-tab ${tab === item.id ? "is-active" : ""}`}
+              aria-current={tab === item.id ? "page" : undefined}
+              onClick={() => setTab(item.id)}
+            >
+              <item.icon />
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </nav>
 
-        {tab !== "home" && (
-          <CrewSectionDialog title={SECTION_TITLES[tab]} onClose={() => setTab("home")}>
-            {tab === "aux" && <AuxCard crewId={crewId} aux={aux} onChange={setAux} />}
-            {tab === "pot" && <PotTab crewId={crewId} pot={pot} setPot={setPot} />}
-            {tab === "reel" && <ReelTab crewId={crewId} reel={reel} setReel={setReel} />}
-            {tab === "chat" && (
-              <section className="crew-panel crew-chat-panel">
-                <span className="crew-chat-icon"><Send className="h-7 w-7" /></span>
-                <h2>Crew chat</h2>
-                <p>Send messages and share photos with crew members.</p>
-                {crew.conversation_id ? (
-                  <Link className="dash-primary" to={`/chat?c=${crew.conversation_id}`}><Send className="h-4 w-4" /> Open crew chat</Link>
-                ) : (
-                  <p className="crew-muted">No chat is set up for this crew.</p>
-                )}
-                <div className="crew-chat-people">
-                  {crew.members.map((member) => (
-                    <span key={member.id} className="crew-chat-person">
-                      {member.avatar_url ? <img src={mediaUrl(member.avatar_url) ?? undefined} alt="" /> : member.display_name.charAt(0)}
-                      {member.display_name.split(" ")[0]}
-                    </span>
-                  ))}
-                </div>
-              </section>
-            )}
-            {tab === "recap" && <RecapTab recap={recap} />}
-          </CrewSectionDialog>
+        {tab === "chat" && (
+          <div className="crew-v2-view crew-v2-chat">
+            <CrewConversationPreview conversationId={crew.conversation_id} />
+          </div>
         )}
+        {tab === "pot" && (
+          <PotView pot={pot} members={crew.members} onAdd={() => setPotAction("contribution")} onExpense={() => setPotAction("expense")} />
+        )}
+        {tab === "aux" && (
+          <AuxView aux={aux} members={crew.members} onAdd={() => setSharingAux(true)} onReact={(entryId, emoji) => void reactToAux(entryId, emoji)} />
+        )}
+        {tab === "files" && <FilesView crewId={crewId} reel={reel} setReel={setReel} />}
+        {tab === "members" && <MembersView crew={crew} onInvite={() => setInviting(true)} />}
       </main>
 
       {confirmLeave && (
         <CrewDangerDialog
           title="Leave this crew?"
-          description={crew.role === "owner" ? nextLead ? `You will lose access to this crew's chat, plans, pot, reel and crew life. ${nextLead.display_name} will become the lead.` : "You will lose access to this crew. Because you're the only member, the crew will be removed." : "You will lose access to this crew's chat, plans, pot, reel and crew life. You can only rejoin if someone invites you again."}
+          description={crew.role === "owner" ? nextLead ? `You will lose access to this crew's chat, pot, aux, reel and crew life. ${nextLead.display_name} will become the lead.` : "You will lose access to this crew. Because you're the only member, the crew will be removed." : "You will lose access to this crew's chat, pot, aux, reel and crew life. You can only rejoin if someone invites you again."}
           confirmLabel="Leave crew"
           busy={crewActionBusy}
           error={crewActionError}
@@ -793,190 +1088,35 @@ function CrewDetailPage() {
           }}
         />
       )}
-    </div>
-  );
-}
 
-function PotTab({
-  crewId,
-  pot,
-  setPot,
-}: {
-  crewId: string;
-  pot: CrewPotSummary | null;
-  setPot: (next: CrewPotSummary) => void;
-}) {
-  const [kind, setKind] = useState<"contribution" | "expense">("contribution");
-  const [amount, setAmount] = useState("");
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  const add = async (event: React.FormEvent) => {
-    event.preventDefault();
-    const cents = parseZAR(amount);
-    if (!cents) {
-      setError("Add an amount.");
-      return;
-    }
-    setBusy(true);
-    setError("");
-    try {
-      setPot(await addCrewPotEntry(crewId, { kind, amount_cents: cents, note: note.trim() }));
-      setAmount("");
-      setNote("");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to update the pot.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="crew-pot-page">
-      {pot && (
-        <section className="pot-overview" aria-label="Pot summary">
-          <div className="pot-balance">
-            <span>Balance</span>
-            <strong>{formatZAR(pot.balance_cents)}</strong>
-          </div>
-        </section>
+      {sharingAux && (
+        <CrewSectionDialog title="Pass the Aux" onClose={() => setSharingAux(false)}>
+          <AuxShareForm
+            crewId={crewId}
+            onShared={(next) => {
+              setAux(next);
+              setSharingAux(false);
+            }}
+          />
+        </CrewSectionDialog>
       )}
 
-      <section className="pot-panel">
-        <form className="crew-form pot-form" onSubmit={add}>
-          <div className="crew-segmented" role="group" aria-label="Transaction type">
-            <button type="button" aria-pressed={kind === "contribution"} className={kind === "contribution" ? "is-active" : ""} onClick={() => setKind("contribution")}>Contribution</button>
-            <button type="button" aria-pressed={kind === "expense"} className={kind === "expense" ? "is-active" : ""} onClick={() => setKind("expense")}>Expense</button>
-          </div>
-          <div className="pot-fields">
-            <label className="pot-field"><span>Amount</span><input value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="R 0" aria-label="Amount" inputMode="decimal" /></label>
-            <label className="pot-field"><span>Note</span><input value={note} onChange={(event) => setNote(event.target.value)} placeholder="Add a note" aria-label="Note (optional)" maxLength={160} /></label>
-          </div>
-          <button type="submit" className="dash-primary" disabled={busy}><Plus className="h-4 w-4" /> {busy ? "Adding…" : `Add ${kind}`}</button>
-        </form>
-        {error && <p className="crew-error">{error}</p>}
-      </section>
-
-      <section className="pot-panel pot-history-panel">
-        <header className="pot-history-head"><h2>Recent</h2></header>
-        {!pot || pot.entries.length === 0 ? (
-          <p className="pot-empty">No transactions yet.</p>
-        ) : (
-          <div className="pot-list">
-            {pot.entries.map((entry) => (
-              <div key={entry.id} className="pot-row">
-                <div><strong>{entry.note || (entry.kind === "contribution" ? "Contribution" : "Expense")}</strong><small>{entry.display_name} · {formatDate(entry.occurred_on)}</small></div>
-                <span className={`pot-row-amount pot-row-${entry.kind}`}>{entry.kind === "contribution" ? "+" : "−"}{formatZAR(entry.amount_cents)}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-    </div>
-  );
-}
-
-function ReelTab({
-  crewId,
-  reel,
-  setReel,
-}: {
-  crewId: string;
-  reel: CrewReelItem[];
-  setReel: (next: CrewReelItem[]) => void;
-}) {
-  const [text, setText] = useState("");
-  const [file, setFile] = useState<File | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  const post = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!text.trim() && !file) {
-      setError("Add a note or a photo.");
-      return;
-    }
-    setBusy(true);
-    setError("");
-    try {
-      let attachmentId: string | null = null;
-      if (file) {
-        const attachment = await uploadAttachment(file);
-        attachmentId = attachment.id;
-      }
-      const item = await addCrewReelItem(crewId, { text: text.trim() || null, attachment_id: attachmentId });
-      setReel([item, ...reel]);
-      setText("");
-      setFile(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to add to the reel.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="crew-reel">
-      <form className="crew-form reel-form" onSubmit={post}>
-        <label className="reel-caption">
-          <span>Caption</span>
-          <textarea value={text} onChange={(event) => setText(event.target.value)} placeholder="Add a caption or note" aria-label="Caption or note" rows={3} maxLength={1000} />
-        </label>
-        <div className="reel-actions">
-          <label className="crew-file">
-            <ImagePlus className="h-4 w-4" />
-            <span>{file ? file.name : "Add a photo"}</span>
-            <input type="file" accept="image/*" aria-label="Add a photo" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
-          </label>
-          <button type="submit" className="dash-primary" disabled={busy || (!text.trim() && !file)}><Plus className="h-4 w-4" /> {busy ? "Adding…" : "Add to reel"}</button>
-        </div>
-      </form>
-      {error && <p className="crew-error">{error}</p>}
-
-      {reel.length === 0 ? (
-        <p className="reel-empty">No photos or notes yet.</p>
-      ) : (
-        <div className="crew-reel-grid">
-          {reel.map((item) => (
-            <article key={item.id} className="reel-card">
-              {item.attachment_url && <img src={mediaUrl(item.attachment_url) ?? undefined} alt="" />}
-              <div className="reel-card-body">
-                {item.text && <p>{item.text}</p>}
-                <span>{item.display_name} · {formatDate(item.created_at)}</span>
-              </div>
-            </article>
-          ))}
-        </div>
+      {potAction && (
+        <CrewSectionDialog
+          title={potAction === "contribution" ? "Add to the pot" : "Cover a cost"}
+          onClose={() => setPotAction(null)}
+        >
+          <PotForm
+            crewId={crewId}
+            kind={potAction}
+            onSaved={(next) => {
+              setPot(next);
+              setPotAction(null);
+            }}
+          />
+        </CrewSectionDialog>
       )}
     </div>
-  );
-}
-
-function RecapTab({ recap }: { recap: CrewRecap | null }) {
-  if (!recap) {
-    return <div className="crews-empty"><Trophy className="h-7 w-7" /><h3>No recap yet.</h3><p>A recap appears after the crew has plans, songs, or reel posts.</p></div>;
-  }
-  const topArtists = recap.top_artists;
-  return (
-    <section className="crew-panel crew-recap">
-      <div className="crew-panel-head">
-        <div><p className="dash-eyebrow">Recap</p><h2>{formatMonth(recap.month)} recap</h2></div>
-        <Trophy className="h-4 w-4" />
-      </div>
-      <div className="crew-recap-grid">
-        <div><strong>{recap.plans}</strong><span>plans</span></div>
-        <div><strong>{recap.completed_plans}</strong><span>completed</span></div>
-        <div><strong>{recap.aux_songs}</strong><span>songs</span></div>
-        <div><strong>{formatZAR(recap.pot_contributions_cents)}</strong><span>contributed</span></div>
-        <div><strong>{recap.reel_items}</strong><span>photos and notes</span></div>
-        <div><strong>{recap.milestones}</strong><span>milestones</span></div>
-      </div>
-      {topArtists.length > 0 && <p className="aux-soundtrack"><Sparkles className="h-3.5 w-3.5" /> Top artists this month: {topArtists.join(" · ")}</p>}
-      <p className="crew-muted crew-recap-note">
-        {recap.member_count} members · {recap.traditions} traditions
-      </p>
-    </section>
   );
 }
 

@@ -8235,3 +8235,675 @@ html body #root .crews-page .crew-detail-shell .crew-detail-topline > .crew-back
 html body #root .crews-page .crew-detail-shell .crew-detail-topline > .crew-back:hover {
   color: #fff !important;
 }
+
+/* ============================================================
+   Crew detail: playlist-style header, tabs and feature cards
+   ============================================================ */
+
+.crew-v2 {
+  max-width: 780px;
+  padding-top: 96px;
+}
+.crew-v2 .crew-detail-topline { margin-bottom: 18px; }
+.crew-v2 .crew-back {
+  gap: 5px;
+  color: #f1f1f4;
+  font-size: 12px;
+  font-weight: 650;
+}
+.crew-v2 .crew-back svg { width: 15px; height: 15px; }
+.crew-v2 .crew-section-menu > summary {
+  border-color: #2c2c31;
+  background: #0c0c0e;
+  color: #f1f1f4;
+}
+.crew-v2 .crew-section-menu > summary:hover,
+.crew-v2 .crew-section-menu[open] > summary { background: #17171a; }
+.crew-v2 .crew-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 2px 14px;
+}
+.crew-v2 .crew-header-emoji {
+  width: 54px;
+  height: 54px;
+  border: 1px solid #332b38;
+  background: #241c29;
+  color: #e9ddff;
+  font-family: "Manrope", sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+}
+.crew-v2 .crew-header-copy h1 {
+  font-family: "Manrope", "Poppins", sans-serif;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -.035em;
+  line-height: 1.15;
+}
+.crew-v2 .crew-header-description {
+  margin-top: 3px;
+  color: #92929a;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+.crew-v2 .crew-header-description:empty { display: none; }
+
+/* Sections sit inline under the crew header, in the order of a daily ritual. */
+.crew-v2-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  overflow-x: auto;
+  margin: 0 0 16px;
+  padding: 2px 0 10px;
+  border-bottom: 1px solid #1c1c20;
+  scrollbar-width: none;
+}
+.crew-v2-tabs::-webkit-scrollbar { display: none; }
+.crew-v2-tab {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: #9c9ca4;
+  font-family: "Manrope", "Poppins", sans-serif;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .16s ease, color .16s ease, border-color .16s ease;
+}
+.crew-v2-tab svg { width: 14px; height: 14px; flex: none; }
+.crew-v2-tab:hover { background: #141417; color: #f4f4f6; }
+.crew-v2-tab.is-active {
+  border-color: rgba(182, 161, 213, .42);
+  background: rgba(182, 161, 213, .17);
+  color: #f7f1fb;
+}
+.crew-v2-tab.is-active svg { color: var(--accent-purple); }
+
+.crew-v2-view { display: flex; flex-direction: column; }
+
+/* Photographic hero with the same dark, warm wash as the reference. */
+.crew-v2-hero {
+  position: relative;
+  display: flex;
+  min-height: 200px;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  padding: 20px 22px;
+  border: 1px solid #2b252d;
+  border-radius: 22px;
+  background-color: #1a1216;
+  background-position: center;
+  background-size: cover;
+  color: #f8f2f5;
+  isolation: isolate;
+}
+.crew-v2-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, rgba(9, 6, 8, .12) 0%, rgba(9, 6, 8, .48) 52%, rgba(9, 6, 8, .88) 100%);
+}
+.crew-v2-hero.is-aux {
+  background-image: url("/aux-turntable.jpg");
+  background-position: center 38%;
+}
+.crew-v2-hero.is-pot {
+  background-image: url("/feature-wallet.jpg");
+  background-position: center 52%;
+}
+.crew-v2-hero.is-pot::before {
+  background: linear-gradient(180deg, rgba(20, 10, 15, .42) 0%, rgba(20, 10, 15, .74) 56%, rgba(20, 10, 15, .94) 100%);
+}
+.crew-v2-hero.is-files {
+  background-image: url("/crew-group.jpg");
+  background-position: center 32%;
+}
+.crew-v2-hero.is-files::before {
+  background: linear-gradient(180deg, rgba(9, 6, 8, .5) 0%, rgba(9, 6, 8, .7) 52%, rgba(9, 6, 8, .94) 100%);
+}
+.crew-v2-eyebrow {
+  margin: 0;
+  color: rgba(248, 242, 245, .78);
+  font-family: "Manrope", "Poppins", sans-serif;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: .24em;
+  text-transform: uppercase;
+}
+.crew-v2-hero h2 {
+  margin: 10px 0 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(36px, 6.2vw, 46px);
+  font-weight: 400;
+  line-height: .96;
+  letter-spacing: -.045em;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, .32);
+}
+.crew-v2-hero-copy {
+  margin: 10px 0 0;
+  color: rgba(248, 242, 245, .82);
+  font-family: "Manrope", "Poppins", sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+/* The "now up" / pot balance card. */
+.crew-v2-card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 14px;
+  padding: 18px;
+  border: 1px solid #4d3442;
+  border-radius: 22px;
+  background:
+    radial-gradient(120% 140% at 100% 0%, rgba(182, 161, 213, .14), transparent 46%),
+    linear-gradient(150deg, #3a2631 0%, #2a1c24 68%);
+  color: #f8f0f4;
+  box-shadow: 0 18px 36px rgba(0, 0, 0, .28);
+}
+.crew-v2-card-copy { min-width: 0; flex: 1; }
+.crew-v2-kicker {
+  margin: 0;
+  color: rgba(248, 240, 244, .6);
+  font-family: "Manrope", "Poppins", sans-serif;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+}
+.crew-v2-card h3 {
+  margin: 8px 0 0;
+  font-family: "Manrope", "Poppins", sans-serif;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -.03em;
+  line-height: 1.18;
+}
+.crew-v2-card p {
+  max-width: 36ch;
+  margin: 6px 0 0;
+  color: rgba(248, 240, 244, .74);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.crew-v2-card h3.crew-v2-balance {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 32px;
+  font-weight: 400;
+  letter-spacing: -.035em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.crew-v2-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+.crew-v2-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 16px;
+  border: 1px solid rgba(232, 208, 227, .34);
+  border-radius: 10px;
+  background: transparent;
+  color: #f6ebf2;
+  font-family: "Manrope", "Poppins", sans-serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background .16s ease, border-color .16s ease;
+}
+.crew-v2-pill svg { width: 14px; height: 14px; flex: none; }
+.crew-v2-pill:hover { border-color: rgba(232, 208, 227, .58); background: rgba(255, 255, 255, .07); }
+.crew-v2-pill.is-primary {
+  border-color: transparent;
+  background: var(--accent-purple);
+  color: var(--accent-ink);
+}
+.crew-v2-pill.is-primary:hover { background: var(--accent-hover); }
+.crew-v2-pill:disabled { opacity: .45; cursor: not-allowed; }
+.crew-v2-card-avatar {
+  display: grid;
+  width: 58px;
+  height: 58px;
+  flex: 0 0 auto;
+  place-items: center;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, .18);
+  border-radius: 999px;
+  background: #241820;
+  color: #f6ebf2;
+}
+.crew-v2-card-avatar > .crew-v2-face { width: 100%; height: 100%; border: 0; }
+.crew-v2-card-avatar > svg { width: 25px; height: 25px; color: var(--accent-purple); }
+
+.crew-v2-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 12px;
+}
+.crew-v2-reactions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 1px solid rgba(232, 208, 227, .2);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .05);
+  color: #f6ebf2;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+.crew-v2-reactions button:hover { background: rgba(255, 255, 255, .1); }
+.crew-v2-reactions button.is-active {
+  border-color: var(--accent-purple);
+  background: rgba(182, 161, 213, .26);
+}
+.crew-v2-reactions small { color: rgba(248, 240, 244, .72); font-size: 10px; }
+
+.crew-v2-face {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 auto;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid #2f2f34;
+  border-radius: 999px;
+  background: #202024;
+  color: #ececf1;
+  font-family: "Manrope", sans-serif;
+  font-size: 11px;
+  font-weight: 750;
+}
+.crew-v2-face.is-large { width: 58px; height: 58px; font-size: 14px; }
+.crew-v2-face img { width: 100%; height: 100%; object-fit: cover; }
+
+/* Month list: songs and pot entries share the same quiet row rhythm. */
+.crew-v2-month { margin-top: 22px; }
+.crew-v2-month > header,
+.crew-v2-month-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.crew-v2-month h2,
+.crew-v2-month-head h2 {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 23px;
+  font-weight: 400;
+  letter-spacing: -.03em;
+}
+.crew-v2-month > header span,
+.crew-v2-month-head span {
+  color: #8c8c94;
+  font-family: "Manrope", "Poppins", sans-serif;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.crew-v2-track,
+.crew-v2-entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid #202024;
+  border-radius: 16px;
+  background: #0b0b0d;
+}
+.crew-v2-track + .crew-v2-track,
+.crew-v2-entry + .crew-v2-entry { margin-top: 8px; }
+.crew-v2-track-art {
+  position: relative;
+  display: grid;
+  width: 54px;
+  height: 54px;
+  flex: 0 0 auto;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #19191d;
+  color: #8f8f98;
+}
+.crew-v2-track-art img { width: 100%; height: 100%; object-fit: cover; }
+.crew-v2-track-play {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .94);
+  color: #17121a;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .35);
+}
+.crew-v2-track-play svg { width: 11px; height: 11px; margin-left: 1px; }
+.crew-v2-track-copy,
+.crew-v2-entry-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+.crew-v2-track-copy strong,
+.crew-v2-entry-copy strong {
+  overflow: hidden;
+  color: #f4f4f6;
+  font-family: "Manrope", "Poppins", sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.crew-v2-track-copy small,
+.crew-v2-entry-copy small {
+  overflow: hidden;
+  color: #a3a3ab;
+  font-size: 11px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.crew-v2-track-copy span {
+  margin-top: 2px;
+  color: #77777f;
+  font-size: 9.5px;
+}
+.crew-v2-track-more {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 999px;
+  color: #8f8f97;
+}
+.crew-v2-track-more:hover { background: #1b1b1f; color: #fff; }
+.crew-v2-track-more svg { width: 16px; height: 16px; }
+
+.crew-v2-entry-icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 12px;
+}
+.crew-v2-entry-icon svg { width: 18px; height: 18px; }
+.crew-v2-entry-icon.is-contribution { background: rgba(127, 195, 167, .14); color: #8fd7b9; }
+.crew-v2-entry-icon.is-expense { background: rgba(240, 146, 108, .13); color: #f0a284; }
+.crew-v2-entry-amount {
+  margin-left: auto;
+  font-family: "Manrope", "Poppins", sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.crew-v2-entry-amount.is-contribution { color: #8fd7b9; }
+.crew-v2-entry-amount.is-expense { color: #f0a284; }
+
+.crew-v2-empty {
+  margin: 0;
+  padding: 26px 18px;
+  border: 1px dashed #2a2a2f;
+  border-radius: 16px;
+  color: #8f8f97;
+  font-size: 12px;
+  line-height: 1.55;
+  text-align: center;
+}
+
+/* Chat keeps the quiet gray thread, with the other person's bubble in accent purple. */
+.crew-v2-chat-panel {
+  display: flex;
+  min-height: 440px;
+  flex-direction: column;
+  padding: 16px;
+  border: 1px solid #242428 !important;
+  border-radius: 22px;
+  background: #0a0a0c !important;
+}
+.crew-v2-chat-panel .crew-conversation-messages {
+  flex: 1;
+  min-height: 300px;
+  max-height: min(56vh, 560px);
+}
+.crew-v2-chat-panel .crew-conversation-messages > :first-child { margin-top: auto; }
+.crew-v2-chat-panel .crew-conversation-composer {
+  border-color: #2b2b30;
+  border-radius: 999px;
+  background: #121215;
+}
+.crew-v2-chat-panel .crew-conversation-composer textarea { resize: none; }
+.crew-v2-chat-panel .crew-conversation-composer button { background: var(--accent-purple); color: var(--accent-ink); }
+.crew-v2-chat-panel .crew-conversation-message.is-mine {
+  border-color: transparent !important;
+  background: #2b2b31 !important;
+  color: #f6f6f8 !important;
+}
+.crew-v2-chat-panel .crew-conversation-message.is-mine p { color: #f6f6f8 !important; }
+.crew-v2-chat-panel .crew-conversation-message.is-mine .crew-conversation-time { color: rgba(255, 255, 255, .62) !important; }
+html body .crew-v2 .crew-conversation-message:not(.is-mine) {
+  border-color: transparent !important;
+  background: var(--accent-purple) !important;
+  color: var(--accent-ink) !important;
+}
+html body .crew-v2 .crew-conversation-message:not(.is-mine) :is(p, .crew-conversation-meta) { color: var(--accent-ink) !important; }
+html body .crew-v2 .crew-conversation-message:not(.is-mine) .crew-conversation-time { color: rgba(21, 18, 26, .66) !important; }
+
+/* Files composer and member list. */
+.crew-v2-compose {
+  margin-top: 14px;
+  padding: 16px;
+  border: 1px solid #232327;
+  border-radius: 20px;
+  background: #0b0b0d;
+}
+.crew-v2-reel-form { display: grid; gap: 12px; }
+.crew-v2-reel-form label { display: flex; flex-direction: column; gap: 6px; }
+.crew-v2-reel-form label > span {
+  color: #b8b8bf;
+  font-size: 11px;
+  font-weight: 600;
+}
+.crew-v2-reel-form textarea {
+  width: 100%;
+  min-height: 82px;
+  padding: 11px 12px;
+  border: 1px solid #313136;
+  border-radius: 13px;
+  background: #141417;
+  color: #f4f4f6;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  outline: none;
+  resize: vertical;
+}
+.crew-v2-reel-form textarea:focus { border-color: var(--accent-purple); }
+.crew-v2-compose-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.crew-v2-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  max-width: 60%;
+  padding: 0 14px;
+  border: 1px solid #333338;
+  border-radius: 10px;
+  color: #bcbcc4;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.crew-v2-file svg { width: 14px; height: 14px; flex: none; }
+.crew-v2-file > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crew-v2-file input { display: none; }
+.crew-v2-compose-actions .crew-v2-pill { margin-left: auto; }
+.crew-v2 .crew-reel-grid { margin-top: 0; }
+
+.crew-v2-member-panel {
+  padding: 18px;
+  border: 1px solid #232327;
+  border-radius: 22px;
+  background: #0b0b0d;
+}
+.crew-v2-member-list { display: flex; flex-direction: column; margin-top: 4px; }
+.crew-v2-member {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 2px;
+  border-bottom: 1px solid #1e1e22;
+}
+.crew-v2-member:last-child { border-bottom: 0; }
+.crew-v2-member-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; }
+.crew-v2-member-copy strong {
+  overflow: hidden;
+  color: #f4f4f6;
+  font-family: "Manrope", "Poppins", sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.crew-v2-member-copy small { color: #8f8f97; font-size: 10.5px; }
+.crew-v2-role {
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #1a1a1e;
+  color: #a7a7af;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+.crew-v2-role.is-owner { background: rgba(182, 161, 213, .16); color: var(--accent-purple); }
+.crew-v2-invite { width: 100%; margin-top: 14px; }
+
+/* Dialogs for adding a song or moving money. */
+.crew-v2-share,
+.crew-v2-pot-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.crew-v2-share label,
+.crew-v2-pot-form label { display: flex; flex-direction: column; gap: 6px; }
+.crew-v2-share label > span,
+.crew-v2-pot-form label > span { color: #b8b8bf; font-size: 11px; font-weight: 600; }
+.crew-v2-share input,
+.crew-v2-pot-form input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #333338;
+  border-radius: 12px;
+  background: #141417;
+  color: #f4f4f6;
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+.crew-v2-share input:focus,
+.crew-v2-pot-form input:focus { border-color: var(--accent-purple); }
+.crew-v2-share .is-wide,
+.crew-v2-share .crew-v2-pill,
+.crew-v2-share .crew-error,
+.crew-v2-pot-form .crew-v2-pill,
+.crew-v2-pot-form .crew-error { grid-column: 1 / -1; }
+.crew-v2-share .crew-v2-pill,
+.crew-v2-pot-form .crew-v2-pill { width: 100%; min-height: 42px; }
+
+@media (max-width: 760px) {
+  .crew-v2 {
+    max-width: none;
+    padding: 20px 14px calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .crew-v2 .crew-detail-topline { margin-bottom: 14px; }
+  .crew-v2 .crew-header { gap: 12px; padding-bottom: 13px; }
+  .crew-v2 .crew-header-emoji { width: 48px; height: 48px; font-size: 13px; }
+  .crew-v2 .crew-header-copy h1 { font-size: 20px; }
+  .crew-v2-tabs {
+    justify-content: space-between;
+    gap: 2px;
+    margin: 0 -14px 14px;
+    padding: 0 14px 10px;
+  }
+  .crew-v2-tab { min-height: 33px; padding: 0 8px; font-size: 10px; }
+  .crew-v2-tab svg { width: 13px; height: 13px; }
+  .crew-v2-hero {
+    min-height: 184px;
+    margin-right: -14px;
+    margin-left: -14px;
+    padding: 16px;
+    border-right: 0;
+    border-left: 0;
+    border-radius: 0;
+  }
+  .crew-v2-hero h2 { font-size: 36px; }
+  .crew-v2-card { gap: 10px; padding: 15px; border-radius: 18px; }
+  .crew-v2-card h3 { font-size: 17px; }
+  .crew-v2-card p { font-size: 11px; }
+  .crew-v2-card h3.crew-v2-balance { font-size: 29px; }
+  .crew-v2-card-avatar { width: 46px; height: 46px; }
+  .crew-v2-card-avatar > .crew-v2-face.is-large { width: 46px; height: 46px; font-size: 12px; }
+  .crew-v2-actions { gap: 7px; }
+  .crew-v2-actions .crew-v2-pill { flex: 1; min-width: 0; padding: 0 10px; font-size: 10.5px; }
+  .crew-v2-month { margin-top: 20px; }
+  .crew-v2-month h2, .crew-v2-month-head h2 { font-size: 22px; }
+  .crew-v2-chat-panel { min-height: 440px; padding: 12px; border-radius: 18px; }
+  .crew-v2-chat-panel .crew-conversation-messages { min-height: 300px; max-height: 52vh; }
+  .crew-v2-chat-panel .crew-conversation-message { max-width: 86%; padding: 9px 12px 7px; border-radius: 15px 15px 15px 4px; }
+  .crew-v2-chat-panel .crew-conversation-message.is-mine { border-radius: 15px 15px 4px 15px; }
+  .crew-v2-chat-panel .crew-conversation-message p { font-size: 14px; line-height: 1.4; }
+  .crew-v2-chat-panel .crew-conversation-meta { font-size: 10px; }
+  .crew-v2-chat-panel .crew-conversation-composer { padding: 4px 5px 4px 12px; }
+  .crew-v2-chat-panel .crew-conversation-composer textarea { min-height: 40px; padding: 10px 0 8px; font-size: 16px; }
+  .crew-v2-chat-panel .crew-conversation-composer button { width: 40px; height: 40px; border-radius: 999px; }
+  .crew-v2-compose { padding: 14px; border-radius: 18px; }
+  .crew-v2-reel-form textarea { font-size: 16px; }
+  .crew-v2-compose-actions .crew-v2-pill { margin-left: 0; flex: 1; }
+  .crew-v2-file { max-width: 100%; }
+  .crew-v2-member-panel { padding: 16px; border-radius: 18px; }
+}
+
+@media (max-width: 520px) {
+  .crew-v2-share,
+  .crew-v2-pot-form { grid-template-columns: 1fr; }
+}
