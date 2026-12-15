@@ -1,6 +1,16 @@
 <!DOCTYPE html>
 <html lang="en" class="dark">
   <head>
+    <script>
+      // Google sign-in requires the registered origin. Use the canonical
+      // production domain when Vercel's secondary alias is opened.
+      if (window.location.hostname === "engage-wande561s-projects.vercel.app") {
+        window.location.replace(
+          "https://engage-lac-one.vercel.app" +
+            window.location.pathname + window.location.search + window.location.hash
+        );
+      }
+    </script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Engage: Talk, listen, live closer</title>
