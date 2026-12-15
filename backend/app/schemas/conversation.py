@@ -29,7 +29,7 @@ ClientMessageId = Annotated[
 class SendMessageRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    content: str = ""
+    content: str = Field(default="", max_length=4000)
     client_message_id: ClientMessageId | None = None
     attachment_ids: list[UUID] = Field(default_factory=list, max_length=5)
     reply_to_message_id: UUID | None = None

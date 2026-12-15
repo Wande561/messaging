@@ -8725,6 +8725,19 @@ html body #root .crews-page .crew-detail-shell .crew-detail-topline > .crew-back
   line-height: 1.55;
   text-align: center;
 }
+.crew-v2-load-older-media {
+  display: block;
+  margin: 14px auto 0;
+  padding: 8px 12px;
+  border: 1px solid #36363a;
+  border-radius: 999px;
+  background: transparent;
+  color: #d2c4df;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.crew-v2-load-older-media:disabled { opacity: .6; cursor: wait; }
 
 /* Chat keeps the quiet gray thread, with the other person's bubble in accent purple. */
 .crew-v2-chat-panel {
@@ -8742,6 +8755,20 @@ html body #root .crews-page .crew-detail-shell .crew-detail-topline > .crew-back
   max-height: min(56vh, 560px);
 }
 .crew-v2-chat-panel .crew-conversation-messages > :first-child { margin-top: auto; }
+.crew-v2-chat-panel .crew-conversation-load-older {
+  align-self: center;
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border: 1px solid #36363a;
+  border-radius: 999px;
+  background: transparent;
+  color: #c5b4d0;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.crew-v2-chat-panel .crew-conversation-messages > .crew-conversation-load-older { margin-top: 0; }
+.crew-v2-chat-panel .crew-conversation-load-older:disabled { opacity: .6; cursor: wait; }
 .crew-v2-chat-panel .crew-conversation-composer {
   border-color: #2b2b30;
   border-radius: 999px;

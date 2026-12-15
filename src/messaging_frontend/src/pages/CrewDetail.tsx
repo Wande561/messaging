@@ -350,6 +350,28 @@ function PotView({
   );
 }
 
+type CrewSharedMedia = {
+  id: string;
+  url: string;
+  text: string | null;
+  display_name: string;
+  created_at: string;
+  is_video: boolean;
+};
+
+function extractCrewSharedMedia(messages: ChatMessage[]): CrewSharedMedia[] {
+  return messages.flatMap((message) => message.attachments
+    .filter((attachment) => attachment.kind === "image" || attachment.content_type.startsWith("video/"))
+    .map((attachment) => ({
+      id: attachment.id,
+      url: attachment.url,
+      text: message.content || null,
+      display_name: message.sender.display_name,
+      created_at: message.created_at,
+      is_video: attachment.content_type.startsWith("video/"),
+    })));
+}
+
 function FilesView({
   conversationId,
   reel,
@@ -357,49 +379,32 @@ function FilesView({
   conversationId: string | null;
   reel: CrewReelItem[];
 }) {
-  const [sharedMedia, setSharedMedia] = useState<Array<{
-    id: string;
-    url: string;
-    text: string | null;
-    display_name: string;
-    created_at: string;
-    is_video: boolean;
-  }>>([]);
+  const [sharedMedia, setSharedMedia] = useState<CrewSharedMedia[]>([]);
   const [loadingSharedMedia, setLoadingSharedMedia] = useState(false);
+  const [loadingOlderMedia, setLoadingOlderMedia] = useState(false);
   const [sharedMediaError, setSharedMediaError] = useState("");
+  const [hasOlderMessages, setHasOlderMessages] = useState(false);
+  const [nextCursor, setNextCursor] = useState<{ before: string; beforeId: string } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     if (!conversationId) {
       setSharedMedia([]);
+      setHasOlderMessages(false);
+      setNextCursor(null);
       return;
     }
     const loadSharedMedia = async () => {
       setLoadingSharedMedia(true);
       setSharedMediaError("");
       try {
-        const messages: ChatMessage[] = [];
-        let before: string | null = null;
-        let beforeId: string | null = null;
-        let hasMore = true;
-        while (hasMore) {
-          const page = await getConversationMessages(conversationId, { limit: 100, before, beforeId });
-          messages.push(...page.items);
-          hasMore = page.has_more && Boolean(page.next_before && page.next_before_id);
-          before = page.next_before;
-          beforeId = page.next_before_id;
-        }
+        const page = await getConversationMessages(conversationId, { limit: 100 });
         if (!cancelled) {
-          setSharedMedia(messages.flatMap((message) => message.attachments
-            .filter((attachment) => attachment.kind === "image" || attachment.content_type.startsWith("video/"))
-            .map((attachment) => ({
-              id: attachment.id,
-              url: attachment.url,
-              text: message.content || null,
-              display_name: message.sender.display_name,
-              created_at: message.created_at,
-              is_video: attachment.content_type.startsWith("video/"),
-            }))));
+          setSharedMedia(extractCrewSharedMedia(page.items));
+          setHasOlderMessages(page.has_more && Boolean(page.next_before && page.next_before_id));
+          setNextCursor(page.next_before && page.next_before_id
+            ? { before: page.next_before, beforeId: page.next_before_id }
+            : null);
         }
       } catch (err) {
         if (!cancelled) setSharedMediaError(err instanceof Error ? err.message : "Unable to load shared media.");
@@ -410,6 +415,34 @@ function FilesView({
     void loadSharedMedia();
     return () => { cancelled = true; };
   }, [conversationId]);
+
+  const loadOlderMedia = async () => {
+    if (!conversationId || !nextCursor || !hasOlderMessages || loadingOlderMedia) return;
+    setLoadingOlderMedia(true);
+    setSharedMediaError("");
+    try {
+      let cursor = nextCursor;
+      let hasMore: boolean = hasOlderMessages;
+      let olderMedia: CrewSharedMedia[] = [];
+      while (hasMore && olderMedia.length === 0) {
+        const page = await getConversationMessages(conversationId, { limit: 100, ...cursor });
+        olderMedia = extractCrewSharedMedia(page.items);
+        hasMore = page.has_more && Boolean(page.next_before && page.next_before_id);
+        if (page.next_before && page.next_before_id) {
+          cursor = { before: page.next_before, beforeId: page.next_before_id };
+        } else {
+          break;
+        }
+      }
+      setSharedMedia((current) => [...current, ...olderMedia]);
+      setHasOlderMessages(hasMore);
+      setNextCursor(hasMore ? cursor : null);
+    } catch (err) {
+      setSharedMediaError(err instanceof Error ? err.message : "Unable to load older shared media.");
+    } finally {
+      setLoadingOlderMedia(false);
+    }
+  };
 
   const items = [
     ...reel.map((item) => ({
@@ -430,9 +463,9 @@ function FilesView({
           <h2>Shared media</h2>
           <span>{items.length} {items.length === 1 ? "item" : "items"}</span>
         </header>
-        {sharedMediaError ? (
+        {sharedMediaError && items.length === 0 ? (
           <p className="crew-error" role="alert">{sharedMediaError}</p>
-        ) : loadingSharedMedia ? (
+        ) : loadingSharedMedia && items.length === 0 ? (
           <p className="crew-v2-empty">Loading shared media…</p>
         ) : items.length === 0 ? (
           <p className="crew-v2-empty">Pictures and reels shared in chat will appear here.</p>
@@ -452,6 +485,12 @@ function FilesView({
               </article>
             ))}
           </div>
+        )}
+        {sharedMediaError && items.length > 0 && <p className="crew-error" role="alert">{sharedMediaError}</p>}
+        {hasOlderMessages && (
+          <button type="button" className="crew-v2-load-older-media" onClick={() => void loadOlderMedia()} disabled={loadingOlderMedia}>
+            {loadingOlderMedia ? "Loading older media…" : "Load older media"}
+          </button>
         )}
       </section>
     </div>
@@ -575,18 +614,22 @@ function InviteDialog({
 function CrewConversationPreview({ conversationId }: { conversationId: string | null }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(Boolean(conversationId));
+  const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
+  const [hasOlderMessages, setHasOlderMessages] = useState(false);
+  const [olderCursor, setOlderCursor] = useState<{ before: string; beforeId: string } | null>(null);
   const [error, setError] = useState("");
   const [draft, setDraft] = useState("");
   const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
   const [sending, setSending] = useState(false);
   const messageListRef = useRef<HTMLDivElement>(null);
   const attachmentInputRef = useRef<HTMLInputElement>(null);
+  const scrollRestoreRef = useRef<{ scrollHeight: number; scrollTop: number } | null>(null);
 
   const addOrUpdateMessage = (incoming: ChatMessage) => {
     setMessages((current) => [
       ...current.filter((message) => message.id !== incoming.id),
       incoming,
-    ].sort((left, right) => Date.parse(left.created_at) - Date.parse(right.created_at)).slice(-30));
+    ].sort((left, right) => Date.parse(left.created_at) - Date.parse(right.created_at)));
   };
 
   const handleRealtime = (event: RealtimeEvent) => {
@@ -617,12 +660,16 @@ function CrewConversationPreview({ conversationId }: { conversationId: string | 
       setLoading(false);
       setError("");
       setDraft("");
+      setHasOlderMessages(false);
+      setOlderCursor(null);
       return;
     }
 
     setLoading(true);
     setError("");
     setMessages([]);
+    setHasOlderMessages(false);
+    setOlderCursor(null);
     getConversationMessages(conversationId, { limit: 30 })
       .then((page) => {
         if (cancelled) return;
@@ -630,6 +677,10 @@ function CrewConversationPreview({ conversationId }: { conversationId: string | 
           .sort((left, right) => Date.parse(left.created_at) - Date.parse(right.created_at))
           .slice(-30);
         setMessages(recent);
+        setHasOlderMessages(page.has_more && Boolean(page.next_before && page.next_before_id));
+        setOlderCursor(page.next_before && page.next_before_id
+          ? { before: page.next_before, beforeId: page.next_before_id }
+          : null);
       })
       .catch((err) => {
         if (!cancelled) setError(err instanceof Error ? err.message : "Unable to load messages.");
@@ -644,8 +695,38 @@ function CrewConversationPreview({ conversationId }: { conversationId: string | 
   }, [conversationId]);
 
   useEffect(() => {
-    messageListRef.current?.scrollTo({ top: messageListRef.current.scrollHeight, behavior: "smooth" });
+    const list = messageListRef.current;
+    if (!list) return;
+    if (scrollRestoreRef.current) {
+      const previous = scrollRestoreRef.current;
+      list.scrollTop = previous.scrollTop + (list.scrollHeight - previous.scrollHeight);
+      scrollRestoreRef.current = null;
+      return;
+    }
+    list.scrollTo({ top: list.scrollHeight, behavior: "smooth" });
   }, [messages]);
+
+  const loadOlderMessages = async () => {
+    if (!conversationId || !olderCursor || !hasOlderMessages || loadingOlderMessages) return;
+    const list = messageListRef.current;
+    if (list) scrollRestoreRef.current = { scrollHeight: list.scrollHeight, scrollTop: list.scrollTop };
+    setLoadingOlderMessages(true);
+    setError("");
+    try {
+      const page = await getConversationMessages(conversationId, { limit: 30, ...olderCursor });
+      setMessages((current) => Array.from(new Map([...page.items, ...current].map((message) => [message.id, message])).values())
+        .sort((left, right) => Date.parse(left.created_at) - Date.parse(right.created_at)));
+      setHasOlderMessages(page.has_more && Boolean(page.next_before && page.next_before_id));
+      setOlderCursor(page.next_before && page.next_before_id
+        ? { before: page.next_before, beforeId: page.next_before_id }
+        : null);
+    } catch (err) {
+      scrollRestoreRef.current = null;
+      setError(err instanceof Error ? err.message : "Unable to load older messages.");
+    } finally {
+      setLoadingOlderMessages(false);
+    }
+  };
 
   const submitMessage = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -680,6 +761,11 @@ function CrewConversationPreview({ conversationId }: { conversationId: string | 
       ) : (
         <>
           <div className="crew-conversation-messages" ref={messageListRef} aria-live="polite">
+            {hasOlderMessages && (
+              <button type="button" className="crew-conversation-load-older" onClick={() => void loadOlderMessages()} disabled={loadingOlderMessages}>
+                {loadingOlderMessages ? "Loading earlier messages…" : "Load earlier messages"}
+              </button>
+            )}
             {messages.length === 0 ? (
               <div className="crew-conversation-empty"><MessageSquare className="h-5 w-5" /><p>No messages yet. Start the conversation.</p></div>
             ) : messages.map((message) => {

@@ -65,5 +65,7 @@ def test_model_metadata_has_expected_tables():
         "crew_aux_reactions",
         "statuses",
         "status_views",
+        "status_audience_contacts",
+        "contact_nicknames",
     }
 

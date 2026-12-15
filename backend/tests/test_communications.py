@@ -68,6 +68,18 @@ def test_attachment_type_validation(client, fake_mailer, upload_settings):
     )
     assert unsupported.status_code == 415
 
+    reel = client.post(
+        "/api/attachments",
+        files={"file": ("crew-reel.mp4", b"video content", "video/mp4")},
+    )
+    assert reel.status_code == 201, reel.text
+    reel_attachment = reel.json()
+    assert reel_attachment["kind"] == "file"
+    assert reel_attachment["content_type"] == "video/mp4"
+    download = client.get(reel_attachment["url"])
+    assert download.status_code == 200
+    assert download.headers["content-disposition"].startswith("inline;")
+
 
 def test_replies_reactions_delete_forward_and_flags(client, fake_mailer):
     alice, bob, conversation = setup_pair(client, fake_mailer)

@@ -62,10 +62,13 @@ def test_status_feed_views_and_expiry(client_factory, fake_mailer, session_facto
 
     viewers = creator.get(f"/api/statuses/{status_id}/viewers").json()
     assert [item["id"] for item in viewers] == [viewer_id]
-    assert creator.put("/api/statuses/settings", json={"audience": "only_me"}).status_code == 200
+    assert creator.put(
+        "/api/statuses/settings",
+        json={"audience": "only_share_with", "shared_with_user_ids": []},
+    ).status_code == 200
     assert viewer.get("/api/statuses").json() == []
     assert viewer.post(f"/api/statuses/{status_id}/view").status_code == 404
-    assert creator.get("/api/statuses/settings").json()["audience"] == "only_me"
+    assert creator.get("/api/statuses/settings").json()["audience"] == "only_share_with"
     assert creator.put("/api/statuses/settings", json={"audience": "conversations"}).status_code == 200
     assert len(viewer.get("/api/statuses").json()) == 1
 
